@@ -10,6 +10,7 @@ import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.ArrayList;
 
 import org.junit.jupiter.api.Test;
 
@@ -28,6 +29,73 @@ class ProxyListReaderTest {
         String file = "\uFEFF1.1.1.1:80\n2.2.2.2:8080\r\n garbage \n2.2.2.2:8080\n\n3.3.3.3:99999\n4.4.4.4:3128 \n";
         List<String> added = ProxyListReader.readNewProxies(new BufferedReader(new StringReader(file)), known);
         assertEquals(Arrays.asList("2.2.2.2:8080", "4.4.4.4:3128"), added);
+    }
+
+    @Test
+    void emptyInputKeepsPreviouslyKnownProxies() throws IOException {
+        Set<String> known = new HashSet<>();
+        known.add("example.test:80");
+
+        BufferedReader reader = new BufferedReader(new StringReader(""));
+
+        List<String> added = ProxyListReader.readNewProxies(reader, known);
+
+        assertTrue(added.isEmpty());
+        assertEquals(Set.of("example.test:80"), known);
+    }
+
+    @Test
+    void skipsDuplicatesAcrossFilesAndKeepsInputOrder() throws IOException {
+        Set<String> known = new HashSet<>();
+
+        assertEquals(List.of("first.test:80"), readList("first.test:80\n", known));
+        assertEquals(
+                List.of("second.test:80", "third.test:80"),
+                readList("second.test:80\nfirst.test:80\nthird.test:80\n", known));
+    }
+
+    @Test
+    void acceptsOnlyPortsWithinTheValidRange() throws IOException {
+        List<String> added = readList(
+                "example.test:0\nexample.test:1\nexample.test:65535\nexample.test:65536\n",
+                new HashSet<>());
+
+        assertEquals(List.of("example.test:1", "example.test:65535"), added);
+    }
+
+    @Test
+    void preservesBothSupportedCredentialFormats() throws IOException {
+        String first = "user:pass@first.test:80";
+        String second = "second.test:80:user:pass";
+
+        assertEquals(List.of(first, second),
+                readList(first + "\n" + second + "\n", new HashSet<>()));
+    }
+
+    @Test
+    void callsAddOnlyForValidEntriesIncludingDuplicates() throws IOException {
+        CountingSet known = new CountingSet();
+
+        List<String> added = readList("bad\nexample.test:80\nexample.test:80\n", known);
+
+        assertEquals(List.of("example.test:80"), added);
+        assertEquals(List.of("example.test:80", "example.test:80"), known.addAttempts);
+    }
+
+    private static List<String> readList(String input, Set<String> known) throws IOException {
+        try (BufferedReader reader = new BufferedReader(new StringReader(input))) {
+            return ProxyListReader.readNewProxies(reader, known);
+        }
+    }
+
+    private static final class CountingSet extends HashSet<String> {
+        private final List<String> addAttempts = new ArrayList<>();
+
+        @Override
+        public boolean add(String value) {
+            addAttempts.add(value);
+            return super.add(value);
+        }
     }
 
     @Test
