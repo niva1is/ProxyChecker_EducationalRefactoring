@@ -25,7 +25,7 @@ public final class ProxyListReader {
         String line;
         while ((line = reader.readLine()) != null) {
             String value = normalize(line);
-            if (Proxy.isValidFormat(value) && known.add(value)) {
+            if (classify(value, known) == LineStatus.NEW) {
                 added.add(value);
             }
         }
@@ -41,5 +41,19 @@ public final class ProxyListReader {
             value = value.substring(1).trim();
         }
         return value;
+    }
+
+    public enum LineStatus {
+        NEW, INVALID, DUPLICATE
+    }
+
+    /**
+     * Classifies a normalized entry and remembers it if it is valid and new.
+     */
+    public static LineStatus classify(String value, Set<String> known) {
+        if (!Proxy.isValidFormat(value)) {
+            return LineStatus.INVALID;
+        }
+        return known.add(value) ? LineStatus.NEW : LineStatus.DUPLICATE;
     }
 }

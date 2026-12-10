@@ -317,13 +317,17 @@ public final class Cli {
             if (value.isEmpty() || value.startsWith("#")) {
                 continue;
             }
-            if (!Proxy.isValidFormat(value)) {
-                stats.invalid++;
-            } else if (known.add(value)) {
-                stats.valid++;
-                specs.add(value);
-            } else {
-                stats.duplicates++;
+            switch (ProxyListReader.classify(value, known)) {
+                case NEW:
+                    stats.valid++;
+                    specs.add(value);
+                    break;
+                case INVALID:
+                    stats.invalid++;
+                    break;
+                case DUPLICATE:
+                    stats.duplicates++;
+                    break;
             }
         }
         return stats;
