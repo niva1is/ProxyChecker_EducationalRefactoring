@@ -73,6 +73,16 @@ public class RequestAPI {
         this.apiUrl = apiUrl.endsWith("/") ? apiUrl : apiUrl + "/";
     }
 
+    public String fetchPublicIp() throws IOException {
+        String ip = request(null).getResponse().ip;
+        if (ip == null) {
+            return null;
+        }
+
+        String normalized = ip.trim();
+        return normalized.isEmpty() ? null : normalized;
+    }
+
     /**
      * Requests the API server, optionally through the given proxy. The response time covers the full
      * round trip (including the proxy handshake).

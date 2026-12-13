@@ -176,17 +176,19 @@ public final class Cli {
         if (ip == null) {
             ipSource = "looked up via " + options.getApiUrl();
             try {
-                ip = api.request(null).getResponse().ip;
+                ip = api.fetchPublicIp();
             } catch (IOException e) {
                 ip = null;
             }
-            if (ip == null || ip.trim().isEmpty()) {
+            if (ip == null) {
                 stderr.println("error: unable to determine your public IP address from " + options.getApiUrl()
                         + " (check your connection or pass --my-ip)");
                 return EXIT_IO;
             }
+        } else {
+            ip = ip.trim();
         }
-        settings.setIp(ip.trim());
+        settings.setIp(ip);
         if (stopRequested) {
             stderr.println("Interrupted before checking started");
             return EXIT_INTERRUPTED;

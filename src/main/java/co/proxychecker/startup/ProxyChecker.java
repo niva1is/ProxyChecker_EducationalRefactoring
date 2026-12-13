@@ -118,8 +118,7 @@ public class ProxyChecker extends Application {
      */
     private static String fetchPublicIp(UserSettings settings) {
         try {
-            String ip = new RequestAPI(settings).request(null).getResponse().ip;
-            return (ip == null || ip.trim().isEmpty()) ? null : ip.trim();
+            return new RequestAPI(settings).fetchPublicIp();
         } catch (IOException e) {
             LOG.log(Level.WARNING, "Unable to determine public IP address", e);
             return null;
