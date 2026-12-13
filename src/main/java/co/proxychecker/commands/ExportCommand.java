@@ -33,20 +33,13 @@ public final class ExportCommand {
                     "There's currently no proxies loaded to export!");
             return;
         }
-        File file = FileCommand.getFileToSave(false);
-        if (file != null) {
-            try (BufferedWriter writer = Files.newBufferedWriter(file.toPath(), StandardCharsets.UTF_8)) {
-                for (String ipPort : listView.getItems()) {
-                    writer.write(ipPort);
-                    writer.write('\n');
-                }
-                AlertBox.show(Alert.AlertType.INFORMATION, "Proxies Exported",
-                        "All proxies have been successfully exported to disk!");
-            } catch (IOException e) {
-                AlertBox.show(Alert.AlertType.ERROR, "Export Failed",
-                        "Unable to export the data. Error: " + e.getMessage());
+
+        saveFile(false, writer -> {
+            for (String ipPort : listView.getItems()) {
+                writer.write(ipPort);
+                writer.write('\n');
             }
-        }
+        }, "Proxies Exported", "All proxies have been successfully exported to disk!", "data");
     }
 
     /**
@@ -58,17 +51,8 @@ public final class ExportCommand {
                     "There's currently no data to export!");
             return;
         }
-        File file = FileCommand.getFileToSave(true);
-        if (file != null) {
-            try (BufferedWriter writer = Files.newBufferedWriter(file.toPath(), StandardCharsets.UTF_8)) {
-                ProxyExporter.writeCsv(tableView.getItems(), writer);
-                AlertBox.show(Alert.AlertType.INFORMATION, "Table Exported",
-                        "The table has been successfully exported to disk!");
-            } catch (IOException e) {
-                AlertBox.show(Alert.AlertType.ERROR, "Export Failed",
-                        "Unable to export the table. Error: " + e.getMessage());
-            }
-        }
+        saveFile(true, writer -> ProxyExporter.writeCsv(tableView.getItems(), writer),
+            "Table Exported", "The table has been successfully exported to disk!", "table");
     }
 
     /**
@@ -83,21 +67,34 @@ public final class ExportCommand {
                     "There's currently no data to export!");
             return;
         }
-        File file = FileCommand.getFileToSave(false);
-        if (file != null) {
-            try (BufferedWriter writer = Files.newBufferedWriter(file.toPath(), StandardCharsets.UTF_8)) {
-                for (Proxy proxy : tableView.getItems()) {
-                    if (ProxyExporter.matches(proxy, proxyStatus, proxyAnonymity)) {
-                        writer.write(proxy.getSpec()); // as loaded, keeping credentials
-                        writer.write('\n');
-                    }
+        saveFile(false, writer -> {
+            for (Proxy proxy : tableView.getItems()) {
+                if (ProxyExporter.matches(proxy, proxyStatus, proxyAnonymity)) {
+                    writer.write(proxy.getSpec()); // as loaded, keeping credentials
+                    writer.write('\n');
                 }
-                AlertBox.show(Alert.AlertType.INFORMATION, "Data Exported",
-                        "The data has been successfully exported to disk!");
-            } catch (IOException e) {
-                AlertBox.show(Alert.AlertType.ERROR, "Export Failed",
-                        "Unable to export the data. Error: " + e.getMessage());
             }
+        }, "Data Exported", "The data has been successfully exported to disk!", "data");
+    }
+
+    private static void saveFile(boolean csv, ExportWriter exportWriter, String successTitle,
+                                 String successMessage, String errorTarget) {
+        File file = FileCommand.getFileToSave(csv);
+        if (file == null) {
+            return;
         }
+
+        try (BufferedWriter writer = Files.newBufferedWriter(file.toPath(), StandardCharsets.UTF_8)) {
+            exportWriter.write(writer);
+            AlertBox.show(Alert.AlertType.INFORMATION, successTitle, successMessage);
+        } catch (IOException e) {
+            AlertBox.show(Alert.AlertType.ERROR, "Export Failed",
+                    "Unable to export the " + errorTarget + ". Error: " + e.getMessage());
+        }
+    }
+
+    @FunctionalInterface
+    private interface ExportWriter {
+        void write(BufferedWriter writer) throws IOException;
     }
 }
