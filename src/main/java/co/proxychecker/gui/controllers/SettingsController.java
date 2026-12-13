@@ -93,12 +93,12 @@ public class SettingsController implements Initializable {
         Integer threads = parse(threadsField.getText());
         Integer timeout = parse(timeoutField.getText());
 
-        if (timeout == null || timeout < UserSettings.MIN_TIMEOUT) {
+        if (timeout == null || !UserSettings.isValidTimeout(timeout)) {
             // a timeout that is too low results in no response from the API server at all
             AlertBox.show(Alert.AlertType.ERROR, "Timeout Too Low",
                     "The minimum accepted timeout value for requests is " + UserSettings.MIN_TIMEOUT
                             + " milliseconds.");
-        } else if (threads == null || threads < UserSettings.MIN_THREADS || threads > UserSettings.MAX_THREADS) {
+        } else if (threads == null || !UserSettings.isValidThreadCount(threads)) {
             AlertBox.show(Alert.AlertType.ERROR, "Invalid Thread Count",
                     "The number of threads must be between " + UserSettings.MIN_THREADS + " and "
                             + UserSettings.MAX_THREADS + ".");

@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
+import java.util.function.IntPredicate;
 
 import co.proxychecker.components.RequestAPI;
 import co.proxychecker.components.UserSettings;
@@ -154,11 +155,11 @@ public final class CliOptions {
                     break;
                 case "--threads":
                     options.threads = parseInt(value != null ? value : next(args, ++i, arg), arg,
-                            UserSettings.MIN_THREADS, UserSettings.MAX_THREADS);
+                            UserSettings::isValidThreadCount, UserSettings.MIN_THREADS + "-" + UserSettings.MAX_THREADS);
                     break;
                 case "--timeout":
                     options.timeout = parseInt(value != null ? value : next(args, ++i, arg), arg,
-                            UserSettings.MIN_TIMEOUT, Integer.MAX_VALUE);
+                            UserSettings::isValidTimeout, "at least " + UserSettings.MIN_TIMEOUT);
                     break;
                 case "--my-ip":
                     options.myIp = value != null ? value : next(args, ++i, arg);
@@ -206,16 +207,15 @@ public final class CliOptions {
         return args[index];
     }
 
-    private static int parseInt(String text, String option, int min, int max) throws UsageException {
+    private static int parseInt(String text, String option, IntPredicate isValid, String expected) throws UsageException {
         try {
             int value = Integer.parseInt(text.trim());
-            if (value < min || value > max) {
+            if (!isValid.test(value)) {
                 throw new NumberFormatException();
             }
             return value;
         } catch (NumberFormatException e) {
-            throw new UsageException("invalid value '" + text + "' for " + option + " (expected "
-                    + (max == Integer.MAX_VALUE ? "at least " + min : min + "-" + max) + ")");
+            throw new UsageException("invalid value '" + text + "' for " + option + " (expected " + expected + ")");
         }
     }
 

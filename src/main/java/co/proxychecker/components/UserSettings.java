@@ -33,6 +33,14 @@ public class UserSettings {
         return scheme;
     }
 
+    public static boolean isValidTimeout(int timeout) {
+        return timeout >= MIN_TIMEOUT;
+    }
+
+    public static boolean isValidThreadCount(int threads) {
+        return threads >= MIN_THREADS && threads <= MAX_THREADS;
+    }
+
     /**
      * Repairs values that are missing or out of range (e.g. from a hand edited or older
      * configuration file) so the rest of the application never sees invalid settings.
@@ -40,13 +48,11 @@ public class UserSettings {
      * @return this
      */
     public UserSettings sanitize() {
-        if (timeout < MIN_TIMEOUT) {
+        if (!isValidTimeout(timeout)) {
             timeout = DEFAULT_TIMEOUT;
         }
-        if (threads < MIN_THREADS) {
-            threads = DEFAULT_THREADS;
-        } else if (threads > MAX_THREADS) {
-            threads = MAX_THREADS;
+        if (!isValidThreadCount(threads)) {
+            threads = threads < MIN_THREADS ? DEFAULT_THREADS : MAX_THREADS;
         }
         if (type == null) {
             type = ProxyType.HTTP;
