@@ -15,7 +15,6 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -32,7 +31,6 @@ import co.proxychecker.components.Settings;
 import co.proxychecker.components.UserSettings;
 import co.proxychecker.components.entities.Proxy;
 import co.proxychecker.components.entities.ProxyAnonymity;
-import co.proxychecker.components.entities.ProxyStatus;
 import co.proxychecker.core.ProxyCheckService;
 import co.proxychecker.core.ProxyExporter;
 import co.proxychecker.core.ProxyListReader;
@@ -230,25 +228,9 @@ public final class Cli {
         }
         results.sort(Comparator.comparing(order::get));
 
-        List<Proxy> output = new ArrayList<>();
-        int working = 0;
-        int[] byAnonymity = new int[ProxyAnonymity.values().length];
-        Map<String, Integer> deadReasons = new LinkedHashMap<>();
-        for (Proxy proxy : results) {
-            boolean alive = proxy.getProxyStatus() == ProxyStatus.ALIVE;
-            if (alive) {
-                working++;
-                if (proxy.getProxyAnonymity() != null) {
-                    byAnonymity[proxy.getProxyAnonymity().ordinal()]++;
-                }
-            } else {
-                String reason = proxy.getFailureReason() == null ? "failed" : proxy.getFailureReason();
-                deadReasons.merge(reason, 1, Integer::sum);
-            }
-            if (alive || !options.isOnlyWorking()) {
-                output.add(proxy);
-            }
-        }
+        CheckSummary summary = CheckSummary.from(results, options.isOnlyWorking());
+        List<Proxy> output = summary.output();
+        int working = summary.working();
 
         try {
             write(output, options);
@@ -262,19 +244,13 @@ public final class Cli {
                             + " %d dead%n",
                     stopped ? "Stopped after" : "Done in", progress.elapsedSeconds(),
                     stopped ? results.size() + " of " + proxies.size() : String.valueOf(results.size()), working,
-                    byAnonymity[ProxyAnonymity.ELITE.ordinal()],
-                    byAnonymity[ProxyAnonymity.ANONYMOUS.ordinal()],
-                    byAnonymity[ProxyAnonymity.TRANSPARENT.ordinal()],
+                    summary.working(ProxyAnonymity.ELITE),
+                    summary.working(ProxyAnonymity.ANONYMOUS),
+                    summary.working(ProxyAnonymity.TRANSPARENT),
                     results.size() - working);
+            String deadReasons = summary.deadReasonLine();
             if (!deadReasons.isEmpty()) {
-                List<Map.Entry<String, Integer>> reasons = new ArrayList<>(deadReasons.entrySet());
-                reasons.sort((a, b) -> b.getValue() - a.getValue());
-                StringBuilder line = new StringBuilder("Dead: ");
-                for (int i = 0; i < reasons.size(); i++) {
-                    line.append(i == 0 ? "" : ", ").append(reasons.get(i).getValue()).append(' ')
-                            .append(reasons.get(i).getKey());
-                }
-                stderr.println(line);
+                stderr.println(deadReasons);
             }
             if (stopped && results.size() < proxies.size()) {
                 stderr.println("Not checked: " + (proxies.size() - results.size()) + " (interrupted)");
