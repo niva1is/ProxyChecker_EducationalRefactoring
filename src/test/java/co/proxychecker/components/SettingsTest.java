@@ -23,7 +23,7 @@ class SettingsTest {
     @Test
     void missingConfigCreatesDefaults() {
         Path config = dir.resolve("config.json");
-        UserSettings settings = Settings.loadConfig(config);
+        UserSettings settings = SettingsStore.loadConfig(config);
         assertEquals(UserSettings.DEFAULT_THREADS, settings.getThreads());
         assertTrue(Files.exists(config));
     }
@@ -32,7 +32,7 @@ class SettingsTest {
     void corruptConfigFallsBackToDefaults() throws IOException {
         Path config = dir.resolve("config.json");
         Files.write(config, "{ not json".getBytes(StandardCharsets.UTF_8));
-        UserSettings settings = Settings.loadConfig(config);
+        UserSettings settings = SettingsStore.loadConfig(config);
         assertEquals(UserSettings.DEFAULT_TIMEOUT, settings.getTimeout());
         assertNotNull(settings.getColorScheme());
         assertEquals("{ not json", new String(Files.readAllBytes(config), StandardCharsets.UTF_8));
@@ -47,7 +47,7 @@ class SettingsTest {
         Path config = dir.resolve("config.json");
         Files.write(config, json.getBytes(StandardCharsets.UTF_8));
 
-        UserSettings settings = Settings.loadConfig(config);
+        UserSettings settings = SettingsStore.loadConfig(config);
         assertEquals(3000, settings.getTimeout());
         assertEquals(50, settings.getThreads());
         assertEquals("1.2.3.4", settings.getIp());
@@ -60,7 +60,7 @@ class SettingsTest {
         Path config = dir.resolve("config.json");
         Files.write(config, "{\"timeout\":0,\"threads\":999999,\"type\":\"BOGUS\",\"colorScheme\":null}"
                 .getBytes(StandardCharsets.UTF_8));
-        UserSettings settings = Settings.loadConfig(config);
+        UserSettings settings = SettingsStore.loadConfig(config);
         assertEquals(UserSettings.DEFAULT_TIMEOUT, settings.getTimeout());
         assertEquals(UserSettings.MAX_THREADS, settings.getThreads());
         assertEquals(ProxyType.HTTP, settings.getProxyType());
@@ -70,8 +70,8 @@ class SettingsTest {
     @Test
     void roundTripsSettings() throws IOException {
         Path config = dir.resolve("nested").resolve("config.json");
-        Settings.writeConfig(config, new UserSettings().setThreads(7).setProxyType(ProxyType.SOCKS5));
-        UserSettings settings = Settings.loadConfig(config);
+        SettingsStore.writeConfig(config, new UserSettings().setThreads(7).setProxyType(ProxyType.SOCKS5));
+        UserSettings settings = SettingsStore.loadConfig(config);
         assertEquals(7, settings.getThreads());
         assertEquals(ProxyType.SOCKS5, settings.getProxyType());
     }

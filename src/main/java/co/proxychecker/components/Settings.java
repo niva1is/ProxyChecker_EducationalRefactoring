@@ -3,20 +3,10 @@ package co.proxychecker.components;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.Reader;
-import java.io.Writer;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.AtomicMoveNotSupportedException;
-import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.Properties;
 import java.util.logging.Level;
 import java.util.logging.Logger;
-
-import com.google.gson.Gson;
-import com.google.gson.GsonBuilder;
-import com.google.gson.JsonParseException;
 
 /**
  * Manages application constants and the user configuration file.
@@ -32,9 +22,6 @@ public final class Settings {
     private static final String APPLICATION_NAME = "Proxy Checker";
     private static final String APPLICATION_URL = "https://proxychecker.co";
     private static final String APPLICATION_REPO = "https://github.com/faiqsohail/ProxyChecker/";
-    private static final String CONFIG_FILE_NAME = "config.json";
-
-    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 
     private static UserSettings config;
 
@@ -82,7 +69,7 @@ public final class Settings {
      */
     public static synchronized UserSettings getConfig() {
         if (config == null) {
-            config = loadConfig(getConfigPath());
+            config = SettingsStore.loadConfig(getConfigPath());
         }
         return config;
     }
@@ -95,7 +82,7 @@ public final class Settings {
     public static synchronized boolean saveConfig(UserSettings userSettings) {
         config = userSettings;
         try {
-            writeConfig(getConfigPath(), userSettings);
+            SettingsStore.writeConfig(getConfigPath(), userSettings);
             return true;
         } catch (IOException | RuntimeException e) {
             LOG.log(Level.WARNING, "Unable to save configuration file", e);
@@ -103,51 +90,8 @@ public final class Settings {
         }
     }
 
-    static UserSettings loadConfig(Path path) {
-        if (!Files.exists(path)) {
-            UserSettings defaults = new UserSettings();
-            try {
-                writeConfig(path, defaults);
-            } catch (IOException e) {
-                LOG.log(Level.WARNING, "Unable to write default configuration file", e);
-            }
-            return defaults;
-        }
-        try (Reader reader = Files.newBufferedReader(path, StandardCharsets.UTF_8)) {
-            UserSettings settings = GSON.fromJson(reader, UserSettings.class);
-            if (settings != null) {
-                return settings.sanitize();
-            }
-        } catch (IOException | JsonParseException e) {
-            // keep the broken file untouched so a hand edited configuration isn't silently lost
-            LOG.log(Level.WARNING, "Unable to read configuration file " + path + ", using defaults", e);
-        }
-        return new UserSettings();
-    }
-
-    static void writeConfig(Path path, UserSettings settings) throws IOException {
-        Path parent = path.toAbsolutePath().getParent();
-        if (parent != null) {
-            Files.createDirectories(parent);
-        }
-        // write to a temporary file first so a crash mid-write cannot corrupt the existing configuration
-        Path tmp = Files.createTempFile(parent, CONFIG_FILE_NAME, ".tmp");
-        try {
-            try (Writer writer = Files.newBufferedWriter(tmp, StandardCharsets.UTF_8)) {
-                GSON.toJson(settings, writer);
-            }
-            try {
-                Files.move(tmp, path, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-            } catch (AtomicMoveNotSupportedException e) {
-                Files.move(tmp, path, StandardCopyOption.REPLACE_EXISTING);
-            }
-        } finally {
-            Files.deleteIfExists(tmp);
-        }
-    }
-
     private static Path getConfigPath() {
-        return getSettingsFolder().toPath().resolve(CONFIG_FILE_NAME);
+        return getSettingsFolder().toPath().resolve(SettingsStore.CONFIG_FILE_NAME);
     }
 
     /**
