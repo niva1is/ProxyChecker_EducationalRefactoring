@@ -18,6 +18,7 @@
 <?import javafx.scene.control.TableColumn?>
 <?import javafx.scene.control.ProgressBar?>
 <?import javafx.scene.control.SeparatorMenuItem?>
+<?import javafx.scene.control.cell.PropertyValueFactory?>
 
 <VBox prefHeight="600.0" prefWidth="900.0" xmlns="http://javafx.com/javafx" xmlns:fx="http://javafx.com/fxml"
       fx:controller="co.proxychecker.gui.controllers.ProxyCheckerController">
@@ -102,12 +103,24 @@
                 <ListView fx:id="loadedProxiesList" prefHeight="485.0" prefWidth="447.0"/>
                 <TableView fx:id="proxyTable" prefHeight="200.0" prefWidth="200.0">
                     <columns>
-                        <TableColumn fx:id="ipColumn" prefWidth="143.1781005859375" text="IP"/>
-                        <TableColumn fx:id="portColumn" prefWidth="70.427490234375" text="Port"/>
-                        <TableColumn fx:id="statusColumn" prefWidth="100.54669189453125" text="Status"/>
-                        <TableColumn fx:id="anonymityColumn" prefWidth="130.662841796875" text="Anonymity"/>
-                        <TableColumn fx:id="countryColumn" prefWidth="75.33709716796875" text="Country"/>
-                        <TableColumn fx:id="responseTimeColumn" prefWidth="120" text="Response Time"/>
+                        <TableColumn fx:id="ipColumn" prefWidth="143.1781005859375" text="IP">
+                            <cellValueFactory><PropertyValueFactory property="ip"/></cellValueFactory>
+                        </TableColumn>
+                        <TableColumn fx:id="portColumn" prefWidth="70.427490234375" text="Port">
+                            <cellValueFactory><PropertyValueFactory property="port"/></cellValueFactory>
+                        </TableColumn>
+                        <TableColumn fx:id="statusColumn" prefWidth="100.54669189453125" text="Status">
+                            <cellValueFactory><PropertyValueFactory property="proxyStatus"/></cellValueFactory>
+                        </TableColumn>
+                        <TableColumn fx:id="anonymityColumn" prefWidth="130.662841796875" text="Anonymity">
+                            <cellValueFactory><PropertyValueFactory property="proxyAnonymity"/></cellValueFactory>
+                        </TableColumn>
+                        <TableColumn fx:id="countryColumn" prefWidth="75.33709716796875" text="Country">
+                            <cellValueFactory><PropertyValueFactory property="country"/></cellValueFactory>
+                        </TableColumn>
+                        <TableColumn fx:id="responseTimeColumn" prefWidth="120" text="Response Time">
+                            <cellValueFactory><PropertyValueFactory property="responseTime"/></cellValueFactory>
+                        </TableColumn>
                     </columns>
                 </TableView>
             </items>

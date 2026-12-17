@@ -2,7 +2,6 @@ package co.proxychecker.gui.controllers;
 
 import java.net.URL;
 import java.util.ArrayList;
-import java.util.List;
 import java.util.ResourceBundle;
 
 import javafx.collections.ListChangeListener;
@@ -15,12 +14,8 @@ import javafx.scene.control.Label;
 import javafx.scene.control.ListView;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.ProgressBar;
-import javafx.scene.control.ProgressIndicator;
-import javafx.scene.control.TableColumn;
-import javafx.scene.control.TableRow;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextField;
-import javafx.scene.control.cell.PropertyValueFactory;
 import javafx.scene.input.TransferMode;
 
 import co.proxychecker.commands.ExportCommand;
@@ -51,19 +46,6 @@ public class ProxyCheckerController implements Initializable {
     private ListView<String> loadedProxiesList;
 
     @FXML
-    private TableColumn<Proxy, String> ipColumn;
-    @FXML
-    private TableColumn<Proxy, Integer> portColumn;
-    @FXML
-    private TableColumn<Proxy, ProxyStatus> statusColumn;
-    @FXML
-    private TableColumn<Proxy, String> countryColumn;
-    @FXML
-    private TableColumn<Proxy, ProxyAnonymity> anonymityColumn;
-    @FXML
-    private TableColumn<Proxy, String> responseTimeColumn;
-
-    @FXML
     private Label loadedProxiesLabel;
     @FXML
     private Label checkedProxiesLabel;
@@ -80,8 +62,7 @@ public class ProxyCheckerController implements Initializable {
     @FXML
     private MenuItem preferencesItem;
 
-    private int totalToCheck;
-    private int workingProxies;
+    private ProxyResultsView resultsView;
 
     @Override
     public void initialize(URL location, ResourceBundle resourceBundle) {
@@ -91,24 +72,7 @@ public class ProxyCheckerController implements Initializable {
         loadedProxiesList.setOnKeyPressed(keyHandler);
         proxyTable.setOnKeyPressed(keyHandler);
 
-        ipColumn.setCellValueFactory(new PropertyValueFactory<>("ip"));
-        portColumn.setCellValueFactory(new PropertyValueFactory<>("port"));
-        statusColumn.setCellValueFactory(new PropertyValueFactory<>("proxyStatus"));
-        anonymityColumn.setCellValueFactory(new PropertyValueFactory<>("proxyAnonymity"));
-        countryColumn.setCellValueFactory(new PropertyValueFactory<>("country"));
-        responseTimeColumn.setCellValueFactory(new PropertyValueFactory<>("responseTime"));
-
-        // highlight working proxies using the configured anonymity colors
-        proxyTable.setRowFactory(table -> new TableRow<Proxy>() {
-            @Override
-            protected void updateItem(Proxy proxy, boolean empty) {
-                super.updateItem(proxy, empty);
-                String color = (empty || proxy == null || proxy.getProxyStatus() == ProxyStatus.DEAD)
-                        ? null
-                        : Settings.getConfig().getColor(proxy.getProxyAnonymity());
-                setStyle(color == null ? "" : "-fx-background-color: " + color + ";");
-            }
-        });
+        resultsView = new ProxyResultsView(proxyTable, checkedProxiesLabel, workingProxiesLabel, progressBar);
 
         // allow drag and drop of files into the loaded proxies list
         loadedProxiesList.setOnDragOver(event -> {
@@ -159,15 +123,10 @@ public class ProxyCheckerController implements Initializable {
                     "There are no proxies to check! To check a proxy you must load at least one first.");
             return;
         }
-        totalToCheck = loadedProxiesList.getItems().size();
-        workingProxies = 0;
-        progressBar.setProgress(ProgressIndicator.INDETERMINATE_PROGRESS);
-        workingProxiesLabel.setText("Working Proxies: 0");
-        checkedProxiesLabel.setText("Checked Proxies: 0");
-        proxyTable.getItems().clear();
+        resultsView.start(loadedProxiesList.getItems().size());
         setChecking(true);
         if (!ProxyCheckCommand.check(new ArrayList<>(loadedProxiesList.getItems()),
-                this::onProxiesChecked, this::onCheckCompleted)) {
+                resultsView::addChecked, this::onCheckCompleted)) {
             setChecking(false);
         }
     }
@@ -185,34 +144,13 @@ public class ProxyCheckerController implements Initializable {
         loadedProxiesList.setDisable(checking); // also blocks Delete and drag and drop
     }
 
-    /**
-     * Adds checked proxies to the table and updates the counters and progress bar.
-     */
-    private void onProxiesChecked(List<Proxy> proxies) {
-        proxyTable.getItems().addAll(proxies);
-        for (Proxy proxy : proxies) {
-            if (proxy.getProxyStatus() == ProxyStatus.ALIVE) {
-                workingProxies++;
-            }
-        }
-        int checked = proxyTable.getItems().size();
-        checkedProxiesLabel.setText("Checked Proxies: " + checked);
-        workingProxiesLabel.setText("Working Proxies: " + workingProxies);
-        progressBar.setProgress((double) checked / totalToCheck);
-    }
-
     private void onCheckCompleted(boolean stopped) {
         setChecking(false);
-        if (stopped) {
-            int checked = proxyTable.getItems().size();
-            progressBar.setProgress((double) checked / totalToCheck);
-            checkedProxiesLabel.setText("Checked Proxies: " + checked + " of " + totalToCheck + " (stopped, "
-                    + (totalToCheck - checked) + " not checked)");
-            return;
+        resultsView.finish(stopped);
+        if (!stopped) {
+            AlertBox.show(Alert.AlertType.INFORMATION, "Task Completed",
+                    "Proxy Checker has finished checking your proxies!");
         }
-        progressBar.setProgress(0);
-        AlertBox.show(Alert.AlertType.INFORMATION, "Task Completed",
-                "Proxy Checker has finished checking your proxies!");
     }
 
     /**
