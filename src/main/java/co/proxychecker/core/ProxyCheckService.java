@@ -26,7 +26,6 @@ import co.proxychecker.components.RequestAPI;
 import co.proxychecker.components.entities.Proxy;
 import co.proxychecker.components.net.Cancellation;
 import co.proxychecker.components.net.ProxyFailure;
-import co.proxychecker.components.entities.ProxyStatus;
 import co.proxychecker.components.entities.ProxyType;
 
 /**
@@ -296,21 +295,18 @@ public final class ProxyCheckService {
     public static void testProxy(Proxy proxy, RequestAPI requestAPI) {
         try {
             RequestAPI.Result result = requestAPI.request(proxy);
-            if (result.getResponse().anonymity == null) {
+            RequestAPI.Response response = result.getResponse();
+            if (response.anonymity == null) {
                 throw new ProxyFailure(ProxyFailure.BAD_API_RESPONSE, "API response did not contain an anonymity level");
             }
-            proxy.setProxyStatus(ProxyStatus.ALIVE)
-                    .setProxyAnonymity(result.getResponse().anonymity)
-                    .setCountry(result.getResponse().country)
-                    .setResponseTimeMillis(result.getResponseTimeMillis())
-                    .setFailureReason(null);
+            proxy.applySuccess(response.anonymity, response.country, result.getResponseTimeMillis());
         } catch (IOException | IllegalArgumentException e) {
             markDead(proxy, e);
         }
     }
 
     private static void markDead(Proxy proxy, Throwable cause) {
-        proxy.setProxyStatus(ProxyStatus.DEAD).setProxyAnonymity(null).setFailureReason(describe(cause));
+        proxy.applyFailure(describe(cause));
     }
 
     /**

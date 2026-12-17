@@ -212,6 +212,20 @@ public class Proxy {
         return this;
     }
 
+    public void applySuccess(ProxyAnonymity anonymity, String country, long responseTimeMillis) {
+        status = ProxyStatus.ALIVE;
+        this.anonymity = anonymity;
+        this.country = country;
+        setResponseTimeMillis(responseTimeMillis);
+        failureReason = null;
+    }
+
+    public void applyFailure(String reason) {
+        status = ProxyStatus.DEAD;
+        anonymity = null;
+        failureReason = reason;
+    }
+
     /**
      * @return the anonymity level, or null if the proxy is dead
      */
