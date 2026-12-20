@@ -1,7 +1,9 @@
 package co.proxychecker.cli;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
 
@@ -101,71 +103,79 @@ public final class CliOptions {
 
     public static CliOptions parse(String[] args) throws UsageException {
         CliOptions options = new CliOptions();
-        for (int i = 0; i < args.length; i++) {
-            String arg = args[i];
-            String value = null;
-            if (arg.startsWith("--") && arg.contains("=")) {
-                value = arg.substring(arg.indexOf('=') + 1);
-                arg = arg.substring(0, arg.indexOf('='));
+        options.readArguments(args);
+        options.validateOptions(args);
+        return options;
+    }
+
+    private void readArguments(String[] args) throws UsageException {
+        Iterator<String> remaining = Arrays.asList(args).iterator();
+        while (remaining.hasNext()) {
+            String arg = remaining.next();
+            String inlineValue = null;
+            int separator = arg.indexOf('=');
+            if (arg.startsWith("--") && separator >= 0) {
+                inlineValue = arg.substring(separator + 1);
+                arg = arg.substring(0, separator);
             }
             switch (arg) {
                 case "--cli":
                     break;
                 case "-h":
                 case "--help":
-                    options.help = true;
+                    help = true;
                     break;
                 case "-V":
                 case "--version":
-                    options.version = true;
+                    version = true;
                     break;
                 case "-w":
                 case "--only-working":
-                    options.onlyWorking = true;
+                    onlyWorking = true;
                     break;
                 case "-q":
                 case "--quiet":
-                    options.quiet = true;
+                    quiet = true;
                     break;
                 case "-v":
                 case "--verbose":
-                    options.verbose = true;
+                    verbose = true;
                     break;
                 case "-i":
                 case "--input":
-                    options.inputs.add(value != null ? value : next(args, ++i, arg));
+                    inputs.add(readValue(arg, inlineValue, remaining));
                     break;
                 case "-o":
                 case "--output":
-                    options.output = value != null ? value : next(args, ++i, arg);
+                    output = readValue(arg, inlineValue, remaining);
                     break;
                 case "-f":
                 case "--format":
-                    options.format = parseFormat(value != null ? value : next(args, ++i, arg));
+                    format = parseFormat(readValue(arg, inlineValue, remaining));
                     break;
                 case "-t":
                 case "--type":
-                    String type = value != null ? value : next(args, ++i, arg);
+                    String typeValue = readValue(arg, inlineValue, remaining);
                     try {
-                        options.type = ProxyType.fromString(type);
+                        type = ProxyType.fromString(typeValue);
                     } catch (IllegalArgumentException e) {
-                        throw new UsageException("invalid proxy type '" + type + "' (expected http, socks4 or socks5)");
+                        throw new UsageException("invalid proxy type '" + typeValue + "' (expected http, socks4 or socks5)");
                     }
                     break;
                 case "--threads":
-                    options.threads = parseInt(value != null ? value : next(args, ++i, arg), arg,
+                    threads = parseInt(readValue(arg, inlineValue, remaining), arg,
                             UserSettings.MIN_THREADS, UserSettings.MAX_THREADS);
                     break;
                 case "--timeout":
-                    options.timeout = parseInt(value != null ? value : next(args, ++i, arg), arg,
+                    timeout = parseInt(readValue(arg, inlineValue, remaining), arg,
                             UserSettings.MIN_TIMEOUT, Integer.MAX_VALUE);
                     break;
                 case "--my-ip":
-                    options.myIp = value != null ? value : next(args, ++i, arg);
+                    myIp = readValue(arg, inlineValue, remaining);
                     break;
                 case "--api-url":
-                    options.apiUrl = value != null ? value : next(args, ++i, arg);
-                    if (!options.apiUrl.toLowerCase(Locale.ROOT).startsWith("http://")) {
+                    apiUrl = readValue(arg, inlineValue, remaining);
+                    if (!apiUrl.toLowerCase(Locale.ROOT).startsWith("http://")) {
                         throw new UsageException("--api-url must be an http:// URL");
                     }
                     break;
@@ -173,20 +183,22 @@ public final class CliOptions {
                     if (arg.startsWith("-") && !arg.equals("-")) {
                         throw new UsageException("unknown option '" + arg + "'");
                     }
-                    options.inputs.add(arg);
+                    inputs.add(arg);
             }
         }
-        if (options.version && countNonCliArgs(args) > 1) {
+    }
+
+    private void validateOptions(String[] args) throws UsageException {
+        if (version && countNonCliArgs(args) > 1) {
             throw new UsageException("-V/--version shows the version and can't be combined with other options"
                     + " (did you mean -v/--verbose?)");
         }
-        if (options.verbose && options.quiet) {
+        if (verbose && quiet) {
             throw new UsageException("-v/--verbose and -q/--quiet can't be used together");
         }
-        if (!options.help && !options.version && options.inputs.isEmpty()) {
+        if (!help && !version && inputs.isEmpty()) {
             throw new UsageException("no input given (use -i <file>, or -i - for standard input)");
         }
-        return options;
     }
 
     private static int countNonCliArgs(String[] args) {
@@ -199,11 +211,15 @@ public final class CliOptions {
         return count;
     }
 
-    private static String next(String[] args, int index, String option) throws UsageException {
-        if (index >= args.length) {
+    private static String readValue(String option, String inlineValue, Iterator<String> remaining)
+            throws UsageException {
+        if (inlineValue != null) {
+            return inlineValue;
+        }
+        if (!remaining.hasNext()) {
             throw new UsageException("option '" + option + "' requires a value");
         }
-        return args[index];
+        return remaining.next();
     }
 
     private static int parseInt(String text, String option, int min, int max) throws UsageException {
