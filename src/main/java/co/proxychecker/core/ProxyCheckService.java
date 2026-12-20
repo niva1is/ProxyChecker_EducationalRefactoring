@@ -19,6 +19,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -313,39 +314,53 @@ public final class ProxyCheckService {
         proxy.setProxyStatus(ProxyStatus.DEAD).setProxyAnonymity(null).setFailureReason(describe(cause));
     }
 
+    // First match wins: the specific SocketException subclasses must precede SocketException.
+    private static final List<FailureRule<?>> FAILURE_RULES = List.of(
+            fixedReason(Cancellation.CancelledException.class, "stopped"),
+            new FailureRule<>(ProxyFailure.class, ProxyFailure::getReason),
+            fixedReason(SocketTimeoutException.class, "timeout"),
+            fixedReason(UnknownHostException.class, "unknown host"),
+            fixedReason(NoRouteToHostException.class, "no route to host"),
+            new FailureRule<>(ConnectException.class, failure ->
+                    messageContains(failure, "timed out") ? "timeout" : "connection refused"),
+            fixedReason(EOFException.class, "connection closed"),
+            new FailureRule<>(SocketException.class, failure ->
+                    messageContains(failure, "reset") ? "connection reset" : "network error"),
+            fixedReason(IllegalArgumentException.class, "invalid proxy")
+    );
+
     /**
      * Turns a failure into a short reason for users, e.g. "timeout", "connection refused" or "auth failed".
      */
     public static String describe(Throwable e) {
-        if (e instanceof Cancellation.CancelledException) {
-            return "stopped";
-        }
-        if (e instanceof ProxyFailure) {
-            return ((ProxyFailure) e).getReason();
-        }
-        if (e instanceof SocketTimeoutException) {
-            return "timeout";
-        }
-        if (e instanceof UnknownHostException) {
-            return "unknown host";
-        }
-        if (e instanceof NoRouteToHostException) {
-            return "no route to host";
-        }
-        if (e instanceof ConnectException) {
-            String message = e.getMessage() == null ? "" : e.getMessage().toLowerCase(Locale.ROOT);
-            return message.contains("timed out") ? "timeout" : "connection refused";
-        }
-        if (e instanceof EOFException) {
-            return "connection closed";
-        }
-        if (e instanceof SocketException) {
-            String message = e.getMessage() == null ? "" : e.getMessage().toLowerCase(Locale.ROOT);
-            return message.contains("reset") ? "connection reset" : "network error";
-        }
-        if (e instanceof IllegalArgumentException) {
-            return "invalid proxy";
+        for (FailureRule<?> rule : FAILURE_RULES) {
+            if (rule.type.isInstance(e)) {
+                return rule.describe(e);
+            }
         }
         return "error: " + e.getClass().getSimpleName();
+    }
+
+    private static boolean messageContains(Throwable failure, String fragment) {
+        String message = failure.getMessage() == null ? "" : failure.getMessage().toLowerCase(Locale.ROOT);
+        return message.contains(fragment);
+    }
+
+    private static <T extends Throwable> FailureRule<T> fixedReason(Class<T> type, String reason) {
+        return new FailureRule<>(type, failure -> reason);
+    }
+
+    private static final class FailureRule<T extends Throwable> {
+        private final Class<T> type;
+        private final Function<T, String> reason;
+
+        private FailureRule(Class<T> type, Function<T, String> reason) {
+            this.type = type;
+            this.reason = reason;
+        }
+
+        private String describe(Throwable failure) {
+            return reason.apply(type.cast(failure));
+        }
     }
 }
