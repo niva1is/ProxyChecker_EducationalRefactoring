@@ -44,9 +44,9 @@ class ProxyExporterTest {
     void filtersByStatusAndAnonymity() {
         Proxy proxy = new Proxy("1.2.3.4:80", ProxyType.HTTP);
         proxy.setProxyStatus(ProxyStatus.ALIVE).setProxyAnonymity(ProxyAnonymity.ANONYMOUS);
-        assertTrue(ProxyExporter.matches(proxy, ProxyStatus.ALIVE, null));
-        assertTrue(ProxyExporter.matches(proxy, ProxyStatus.ALIVE, ProxyAnonymity.ANONYMOUS));
-        assertFalse(ProxyExporter.matches(proxy, ProxyStatus.ALIVE, ProxyAnonymity.ELITE));
-        assertFalse(ProxyExporter.matches(proxy, ProxyStatus.DEAD, null));
+        assertTrue(ExportFilter.anyAnonymity(ProxyStatus.ALIVE).matches(proxy));
+        assertTrue(new ExportFilter(ProxyStatus.ALIVE, ProxyAnonymity.ANONYMOUS).matches(proxy));
+        assertFalse(new ExportFilter(ProxyStatus.ALIVE, ProxyAnonymity.ELITE).matches(proxy));
+        assertFalse(ExportFilter.anyAnonymity(ProxyStatus.DEAD).matches(proxy));
     }
 }

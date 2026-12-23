@@ -10,11 +10,10 @@ import javafx.scene.control.Alert;
 import javafx.scene.control.ListView;
 import javafx.scene.control.TableView;
 
+import co.proxychecker.components.entities.Proxy;
+import co.proxychecker.core.ExportFilter;
 import co.proxychecker.core.ProxyExporter;
 import co.proxychecker.gui.AlertBox;
-import co.proxychecker.components.entities.Proxy;
-import co.proxychecker.components.entities.ProxyStatus;
-import co.proxychecker.components.entities.ProxyAnonymity;
 
 /**
  * Exports proxies to disk.
@@ -72,12 +71,9 @@ public final class ExportCommand {
     }
 
     /**
-     * Asks for a destination file and saves the checked proxies matching the given status and
-     * anonymity to it, one {@code ip:port} per line.
-     *
-     * @param proxyAnonymity required anonymity, or null for any anonymity
+     * Saves the checked proxies matching the filter, one original entry per line.
      */
-    public static void save(TableView<Proxy> tableView, ProxyStatus proxyStatus, ProxyAnonymity proxyAnonymity) {
+    public static void save(TableView<Proxy> tableView, ExportFilter filter) {
         if (tableView.getItems().isEmpty()) {
             AlertBox.show(Alert.AlertType.INFORMATION, "No Data",
                     "There's currently no data to export!");
@@ -87,7 +83,7 @@ public final class ExportCommand {
         if (file != null) {
             try (BufferedWriter writer = Files.newBufferedWriter(file.toPath(), StandardCharsets.UTF_8)) {
                 for (Proxy proxy : tableView.getItems()) {
-                    if (ProxyExporter.matches(proxy, proxyStatus, proxyAnonymity)) {
+                    if (filter.matches(proxy)) {
                         writer.write(proxy.getSpec()); // as loaded, keeping credentials
                         writer.write('\n');
                     }

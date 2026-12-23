@@ -4,8 +4,6 @@ import java.io.IOException;
 import java.util.List;
 
 import co.proxychecker.components.entities.Proxy;
-import co.proxychecker.components.entities.ProxyAnonymity;
-import co.proxychecker.components.entities.ProxyStatus;
 
 /**
  * Writes checked proxies as plain text or CSV.
@@ -57,13 +55,5 @@ public final class ProxyExporter {
             return '"' + text.replace("\"", "\"\"") + '"';
         }
         return text;
-    }
-
-    /**
-     * @param proxyAnonymity required anonymity, or null for any
-     */
-    public static boolean matches(Proxy proxy, ProxyStatus proxyStatus, ProxyAnonymity proxyAnonymity) {
-        return proxy.getProxyStatus() == proxyStatus
-                && (proxyAnonymity == null || proxyAnonymity == proxy.getProxyAnonymity());
     }
 }

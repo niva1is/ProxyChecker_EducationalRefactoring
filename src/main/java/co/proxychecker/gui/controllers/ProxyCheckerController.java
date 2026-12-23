@@ -30,6 +30,7 @@ import co.proxychecker.components.Settings;
 import co.proxychecker.components.entities.Proxy;
 import co.proxychecker.components.entities.ProxyAnonymity;
 import co.proxychecker.components.entities.ProxyStatus;
+import co.proxychecker.core.ExportFilter;
 import co.proxychecker.gui.AlertBox;
 import co.proxychecker.gui.Resources;
 import co.proxychecker.gui.Window;
@@ -234,19 +235,19 @@ public class ProxyCheckerController implements Initializable {
                 ExportCommand.save(loadedProxiesList);
                 break;
             case "export_all_alive":
-                ExportCommand.save(proxyTable, ProxyStatus.ALIVE, null);
+                ExportCommand.save(proxyTable, ExportFilter.anyAnonymity(ProxyStatus.ALIVE));
                 break;
             case "export_alive_elite":
-                ExportCommand.save(proxyTable, ProxyStatus.ALIVE, ProxyAnonymity.ELITE);
+                ExportCommand.save(proxyTable, new ExportFilter(ProxyStatus.ALIVE, ProxyAnonymity.ELITE));
                 break;
             case "export_alive_anonymous":
-                ExportCommand.save(proxyTable, ProxyStatus.ALIVE, ProxyAnonymity.ANONYMOUS);
+                ExportCommand.save(proxyTable, new ExportFilter(ProxyStatus.ALIVE, ProxyAnonymity.ANONYMOUS));
                 break;
             case "export_alive_transparent":
-                ExportCommand.save(proxyTable, ProxyStatus.ALIVE, ProxyAnonymity.TRANSPARENT);
+                ExportCommand.save(proxyTable, new ExportFilter(ProxyStatus.ALIVE, ProxyAnonymity.TRANSPARENT));
                 break;
             case "export_all_dead":
-                ExportCommand.save(proxyTable, ProxyStatus.DEAD, null);
+                ExportCommand.save(proxyTable, ExportFilter.anyAnonymity(ProxyStatus.DEAD));
                 break;
             case "export_table":
                 ExportCommand.save(proxyTable);
