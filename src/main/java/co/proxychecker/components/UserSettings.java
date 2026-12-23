@@ -98,8 +98,9 @@ public class UserSettings {
         return this;
     }
 
+    /** Returns a copy that can be edited without changing these settings. */
     public List<AnonymityColor> getColorScheme() {
-        return colorScheme;
+        return copyColorScheme(colorScheme);
     }
 
     /**
@@ -115,6 +116,10 @@ public class UserSettings {
     }
 
     public void setColorScheme(List<AnonymityColor> colorScheme) {
-        this.colorScheme = colorScheme;
+        this.colorScheme = copyColorScheme(colorScheme);
+    }
+
+    private static List<AnonymityColor> copyColorScheme(List<AnonymityColor> scheme) {
+        return scheme == null ? null : new ArrayList<>(scheme);
     }
 }
