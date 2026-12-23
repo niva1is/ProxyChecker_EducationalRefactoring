@@ -44,6 +44,24 @@ public final class ProxyCheckService {
         void test(Proxy proxy);
     }
 
+    /** Defines where and how a check reports results and completion. */
+    public static final class ResultDelivery {
+        private final Executor executor;
+        private final Consumer<List<Proxy>> onResults;
+        private final Runnable onComplete;
+
+        /**
+         * @param executor   runs both callbacks (e.g. on the JavaFX thread)
+         * @param onResults  receives batches of checked proxies
+         * @param onComplete invoked once after all results have been reported or the check was stopped
+         */
+        public ResultDelivery(Executor executor, Consumer<List<Proxy>> onResults, Runnable onComplete) {
+            this.executor = executor;
+            this.onResults = onResults;
+            this.onComplete = onComplete;
+        }
+    }
+
     private ProxyCheckService() {
     }
 
@@ -78,9 +96,7 @@ public final class ProxyCheckService {
         private final Queue<Proxy> pending = new ConcurrentLinkedQueue<>();
         private final AtomicBoolean flushScheduled = new AtomicBoolean(false);
         private final AtomicBoolean stopRequested = new AtomicBoolean(false);
-        private final Executor callbackExecutor;
-        private final Consumer<List<Proxy>> onResults;
-        private final Runnable onComplete;
+        private final ResultDelivery delivery;
         private final List<Proxy> proxies;
         private final int threads;
         private final ProxyTester tester;
@@ -92,15 +108,12 @@ public final class ProxyCheckService {
         private boolean finished;
         private boolean stopped;
 
-        private CheckHandle(List<Proxy> proxies, int threads, ProxyTester tester, Executor callbackExecutor,
-                            Consumer<List<Proxy>> onResults, Runnable onComplete) {
+        private CheckHandle(List<Proxy> proxies, int threads, ProxyTester tester, ResultDelivery delivery) {
             this.proxies = new ArrayList<>(proxies);
             this.threads = threads;
             this.tester = tester;
             this.total = proxies.size();
-            this.callbackExecutor = callbackExecutor;
-            this.onResults = onResults;
-            this.onComplete = onComplete;
+            this.delivery = delivery;
         }
 
         /**
@@ -123,7 +136,7 @@ public final class ProxyCheckService {
                 current.shutdownNow(); // drops queued tasks, interrupts workers
             }
             try {
-                callbackExecutor.execute(() -> finish(true));
+                delivery.executor.execute(() -> finish(true));
             } catch (RejectedExecutionException e) {
                 // the caller already shut its callback executor down, i.e. no longer wants callbacks
             }
@@ -175,7 +188,7 @@ public final class ProxyCheckService {
 
         private void startWorkers() {
             if (proxies.isEmpty()) {
-                callbackExecutor.execute(() -> finish(false));
+                delivery.executor.execute(() -> finish(false));
                 return;
             }
             // no point starting more threads than there are proxies
@@ -214,7 +227,7 @@ public final class ProxyCheckService {
             }
             pending.add(proxy);
             if (flushScheduled.compareAndSet(false, true)) {
-                callbackExecutor.execute(this::flush);
+                delivery.executor.execute(this::flush);
             }
         }
 
@@ -230,7 +243,7 @@ public final class ProxyCheckService {
                 }
                 finished = true;
             }
-            onComplete.run();
+            delivery.onComplete.run();
         }
 
         private void deliverPending() {
@@ -241,7 +254,7 @@ public final class ProxyCheckService {
             }
             if (!batch.isEmpty()) {
                 delivered += batch.size();
-                onResults.accept(batch);
+                delivery.onResults.accept(batch);
             }
         }
 
@@ -257,35 +270,30 @@ public final class ProxyCheckService {
                 }
                 finished = true;
             }
-            onComplete.run();
+            delivery.onComplete.run();
         }
     }
 
     /**
      * Checks the proxies concurrently. Unless the check is stopped, every proxy is reported exactly once,
-     * even if testing it throws. Results are delivered in batches through {@code callbackExecutor}: at most
+     * even if testing it throws. Results are delivered in batches through the supplied executor: at most
      * one delivery is queued at a time, so a UI thread is never flooded with one update per proxy.
      * No results are delivered after {@code onComplete}.
      *
-     * @param threads          maximum number of worker threads
-     * @param callbackExecutor runs {@code onResults} and {@code onComplete} (e.g. the JavaFX thread)
-     * @param onResults        receives checked proxies
-     * @param onComplete       invoked once, after every proxy has been reported or after a stop
+     * @param threads  maximum number of worker threads
+     * @param delivery executor and callbacks for results and completion
      * @return a handle to stop the check
      */
-    public static CheckHandle check(List<Proxy> proxies, int threads, ProxyTester tester, Executor callbackExecutor,
-                                    Consumer<List<Proxy>> onResults, Runnable onComplete) {
-        return prepare(proxies, threads, tester, callbackExecutor, onResults, onComplete).start();
+    public static CheckHandle check(List<Proxy> proxies, int threads, ProxyTester tester, ResultDelivery delivery) {
+        return prepare(proxies, threads, tester, delivery).start();
     }
 
     /**
      * Like {@link #check} but doesn't start yet, so the caller can keep the handle before any callback
      * runs. Call {@link CheckHandle#start()} to begin.
      */
-    public static CheckHandle prepare(List<Proxy> proxies, int threads, ProxyTester tester,
-                                      Executor callbackExecutor, Consumer<List<Proxy>> onResults,
-                                      Runnable onComplete) {
-        return new CheckHandle(proxies, threads, tester, callbackExecutor, onResults, onComplete);
+    public static CheckHandle prepare(List<Proxy> proxies, int threads, ProxyTester tester, ResultDelivery delivery) {
+        return new CheckHandle(proxies, threads, tester, delivery);
     }
 
     /**

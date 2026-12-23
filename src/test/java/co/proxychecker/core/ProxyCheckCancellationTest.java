@@ -82,7 +82,7 @@ class ProxyCheckCancellationTest {
             AtomicInteger resultsAfterComplete = new AtomicInteger();
             AtomicBoolean complete = new AtomicBoolean();
             CountDownLatch done = new CountDownLatch(1);
-            ProxyCheckService.CheckHandle handle = ProxyCheckService.check(proxies, 8, tester, callbacks,
+            ProxyCheckService.ResultDelivery delivery = new ProxyCheckService.ResultDelivery(callbacks,
                     batch -> {
                         if (complete.get()) {
                             resultsAfterComplete.addAndGet(batch.size());
@@ -94,6 +94,7 @@ class ProxyCheckCancellationTest {
                         completions.incrementAndGet();
                         done.countDown();
                     });
+            ProxyCheckService.CheckHandle handle = ProxyCheckService.check(proxies, 8, tester, delivery);
 
             assertTrue(slowConnected.await(10, TimeUnit.SECONDS), "slow proxies reached");
             long start = System.nanoTime();
@@ -149,8 +150,8 @@ class ProxyCheckCancellationTest {
         };
         List<Proxy> results = Collections.synchronizedList(new ArrayList<>());
         CountDownLatch done = new CountDownLatch(1);
-        ProxyCheckService.CheckHandle handle = ProxyCheckService.check(proxies(50, 1), 2, stubborn, callbacks,
-                results::addAll, done::countDown);
+        ProxyCheckService.CheckHandle handle = ProxyCheckService.check(proxies(50, 1), 2, stubborn,
+                new ProxyCheckService.ResultDelivery(callbacks, results::addAll, done::countDown));
 
         assertTrue(inTester.await(5, TimeUnit.SECONDS));
         handle.stop();
@@ -169,11 +170,12 @@ class ProxyCheckCancellationTest {
         List<Proxy> results = Collections.synchronizedList(new ArrayList<>());
         AtomicInteger completions = new AtomicInteger();
         CountDownLatch done = new CountDownLatch(1);
+        ProxyCheckService.ResultDelivery delivery = new ProxyCheckService.ResultDelivery(callbacks, results::addAll, () -> {
+            completions.incrementAndGet();
+            done.countDown();
+        });
         ProxyCheckService.CheckHandle handle = ProxyCheckService.check(proxies(10, 1), 4,
-                proxy -> proxy.setProxyStatus(ProxyStatus.DEAD), callbacks, results::addAll, () -> {
-                    completions.incrementAndGet();
-                    done.countDown();
-                });
+                proxy -> proxy.setProxyStatus(ProxyStatus.DEAD), delivery);
         assertTrue(done.await(5, TimeUnit.SECONDS));
         handle.stop();
         callbacks.submit(() -> { }).get(2, TimeUnit.SECONDS);
@@ -190,8 +192,7 @@ class ProxyCheckCancellationTest {
             AtomicBoolean complete = new AtomicBoolean();
             CountDownLatch done = new CountDownLatch(1);
             // a direct executor: callbacks run concurrently on the worker threads
-            ProxyCheckService.CheckHandle handle = ProxyCheckService.check(proxies(20, 1), 8,
-                    proxy -> proxy.setProxyStatus(ProxyStatus.ALIVE), Runnable::run,
+            ProxyCheckService.ResultDelivery delivery = new ProxyCheckService.ResultDelivery(Runnable::run,
                     batch -> {
                         if (complete.get()) {
                             late.incrementAndGet();
@@ -202,6 +203,8 @@ class ProxyCheckCancellationTest {
                         completions.incrementAndGet();
                         done.countDown();
                     });
+            ProxyCheckService.CheckHandle handle = ProxyCheckService.check(proxies(20, 1), 8,
+                    proxy -> proxy.setProxyStatus(ProxyStatus.ALIVE), delivery);
             handle.stop();
             assertTrue(done.await(5, TimeUnit.SECONDS));
             assertTrue(handle.awaitTermination(5, TimeUnit.SECONDS));

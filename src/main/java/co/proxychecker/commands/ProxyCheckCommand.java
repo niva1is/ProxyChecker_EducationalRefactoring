@@ -65,14 +65,14 @@ public final class ProxyCheckCommand {
             return false;
         }
         AtomicReference<ProxyCheckService.CheckHandle> self = new AtomicReference<>();
+        ProxyCheckService.ResultDelivery delivery = new ProxyCheckService.ResultDelivery(uiExecutor, onResults, () -> {
+            ProxyCheckService.CheckHandle finished = self.get();
+            CURRENT.compareAndSet(finished, null);
+            RUNNING.set(false);
+            onComplete.accept(finished.isStopped());
+        });
         ProxyCheckService.CheckHandle handle = ProxyCheckService.prepare(
-                ProxyCheckService.parse(proxies, settings.getProxyType()), settings.getThreads(),
-                tester, uiExecutor, onResults, () -> {
-                    ProxyCheckService.CheckHandle finished = self.get();
-                    CURRENT.compareAndSet(finished, null);
-                    RUNNING.set(false);
-                    onComplete.accept(finished.isStopped());
-                });
+                ProxyCheckService.parse(proxies, settings.getProxyType()), settings.getThreads(), tester, delivery);
         self.set(handle);
         CURRENT.set(handle);
         handle.start();

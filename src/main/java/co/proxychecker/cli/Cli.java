@@ -338,8 +338,7 @@ public final class Cli {
             thread.setDaemon(true);
             return thread;
         });
-        ProxyCheckService.CheckHandle handle = ProxyCheckService.prepare(proxies, settings.getThreads(),
-                ProxyCheckService.apiTester(api), callbacks,
+        ProxyCheckService.ResultDelivery delivery = new ProxyCheckService.ResultDelivery(callbacks,
                 batch -> {
                     results.addAll(batch);
                     if (progress != null) {
@@ -349,6 +348,8 @@ public final class Cli {
                     }
                 },
                 done::countDown);
+        ProxyCheckService.CheckHandle handle = ProxyCheckService.prepare(proxies, settings.getThreads(),
+                ProxyCheckService.apiTester(api), delivery);
         currentCheck = handle;
         handle.start();
         if (stopRequested) {
