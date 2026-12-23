@@ -37,7 +37,7 @@ public class SettingsController implements Initializable {
     private TextField timeoutField;
 
     @FXML
-    private ComboBox<String> proxyTypeCombo;
+    private ComboBox<ProxyType> proxyTypeCombo;
 
     @FXML
     private ColorPicker eliteColorPicker;
@@ -52,12 +52,10 @@ public class SettingsController implements Initializable {
 
     @Override
     public void initialize(URL location, ResourceBundle resources) {
-        for (ProxyType type : ProxyType.values()) {
-            proxyTypeCombo.getItems().add(type.name());
-        }
+        proxyTypeCombo.getItems().setAll(ProxyType.values());
 
         // show current settings
-        proxyTypeCombo.getSelectionModel().select(settings.getProxyType().name());
+        proxyTypeCombo.getSelectionModel().select(settings.getProxyType());
         timeoutField.setText(String.valueOf(settings.getTimeout()));
         threadsField.setText(String.valueOf(settings.getThreads()));
         initColor(eliteColorPicker, ProxyAnonymity.ELITE);
@@ -103,7 +101,7 @@ public class SettingsController implements Initializable {
                     "The number of threads must be between " + UserSettings.MIN_THREADS + " and "
                             + UserSettings.MAX_THREADS + ".");
         } else {
-            ProxyType type = ProxyType.valueOf(proxyTypeCombo.getSelectionModel().getSelectedItem());
+            ProxyType type = proxyTypeCombo.getSelectionModel().getSelectedItem();
             settings.setThreads(threads).setTimeout(timeout).setProxyType(type);
             if (Settings.saveConfig(settings)) {
                 AlertBox.show(Alert.AlertType.INFORMATION, "Changes Saved",
@@ -153,7 +151,7 @@ public class SettingsController implements Initializable {
      * Determines whether any proxy setting value has been changed
      */
     private boolean settingsChanged() {
-        return !settings.getProxyType().name().equals(proxyTypeCombo.getSelectionModel().getSelectedItem())
+        return settings.getProxyType() != proxyTypeCombo.getSelectionModel().getSelectedItem()
                 || !String.valueOf(settings.getTimeout()).equals(timeoutField.getText())
                 || !String.valueOf(settings.getThreads()).equals(threadsField.getText());
     }
