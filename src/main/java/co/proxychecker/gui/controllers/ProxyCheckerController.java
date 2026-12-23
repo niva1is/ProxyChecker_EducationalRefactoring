@@ -6,7 +6,6 @@ import java.util.List;
 import java.util.ResourceBundle;
 
 import javafx.collections.ListChangeListener;
-import javafx.event.ActionEvent;
 import javafx.fxml.FXML;
 import javafx.fxml.Initializable;
 import javafx.scene.control.Alert;
@@ -215,54 +214,61 @@ public class ProxyCheckerController implements Initializable {
                 "Proxy Checker has finished checking your proxies!");
     }
 
-    /**
-     * Handles clicks on the menu items, identified by their id.
-     */
     @FXML
-    private void onMenuItemAction(ActionEvent event) {
-        if (!(event.getSource() instanceof MenuItem)) {
-            return;
+    private void onOpenFile() {
+        if (!ProxyCheckCommand.isRunning()) {
+            LoadCommand.file(loadedProxiesList, null);
         }
-        String itemId = ((MenuItem) event.getSource()).getId();
-        switch (itemId) {
-            case "open_file":
-                if (!ProxyCheckCommand.isRunning()) {
-                    LoadCommand.file(loadedProxiesList, null);
-                }
-                break;
-            case "export_all":
-                ExportCommand.save(loadedProxiesList);
-                break;
-            case "export_all_alive":
-                ExportCommand.save(proxyTable, ProxyStatus.ALIVE, null);
-                break;
-            case "export_alive_elite":
-                ExportCommand.save(proxyTable, ProxyStatus.ALIVE, ProxyAnonymity.ELITE);
-                break;
-            case "export_alive_anonymous":
-                ExportCommand.save(proxyTable, ProxyStatus.ALIVE, ProxyAnonymity.ANONYMOUS);
-                break;
-            case "export_alive_transparent":
-                ExportCommand.save(proxyTable, ProxyStatus.ALIVE, ProxyAnonymity.TRANSPARENT);
-                break;
-            case "export_all_dead":
-                ExportCommand.save(proxyTable, ProxyStatus.DEAD, null);
-                break;
-            case "export_table":
-                ExportCommand.save(proxyTable);
-                break;
-            case "preferences":
-                Window.show("Preferences", Resources.SETTINGS_VIEW);
-                break;
-            case "about":
-                Window.show("About", Resources.ABOUT_VIEW);
-                break;
-            case "quit":
-                ProxyCheckCommand.stop();
-                System.exit(0);
-                break;
-            default:
-                break;
-        }
+    }
+
+    @FXML
+    private void onExportAllProxies() {
+        ExportCommand.save(loadedProxiesList);
+    }
+
+    @FXML
+    private void onExportAllAlive() {
+        ExportCommand.save(proxyTable, ProxyStatus.ALIVE, null);
+    }
+
+    @FXML
+    private void onExportElite() {
+        ExportCommand.save(proxyTable, ProxyStatus.ALIVE, ProxyAnonymity.ELITE);
+    }
+
+    @FXML
+    private void onExportAnonymous() {
+        ExportCommand.save(proxyTable, ProxyStatus.ALIVE, ProxyAnonymity.ANONYMOUS);
+    }
+
+    @FXML
+    private void onExportTransparent() {
+        ExportCommand.save(proxyTable, ProxyStatus.ALIVE, ProxyAnonymity.TRANSPARENT);
+    }
+
+    @FXML
+    private void onExportAllDead() {
+        ExportCommand.save(proxyTable, ProxyStatus.DEAD, null);
+    }
+
+    @FXML
+    private void onExportTable() {
+        ExportCommand.save(proxyTable);
+    }
+
+    @FXML
+    private void onPreferences() {
+        Window.show("Preferences", Resources.SETTINGS_VIEW);
+    }
+
+    @FXML
+    private void onAbout() {
+        Window.show("About", Resources.ABOUT_VIEW);
+    }
+
+    @FXML
+    private void onQuit() {
+        ProxyCheckCommand.stop();
+        System.exit(0);
     }
 }

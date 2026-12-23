@@ -26,41 +26,41 @@
             <menus>
                 <Menu mnemonicParsing="false" text="File">
                     <items>
-                        <MenuItem fx:id="openFileItem" id="open_file" mnemonicParsing="false" text="Open…" onAction="#onMenuItemAction"/>
+                        <MenuItem fx:id="openFileItem" mnemonicParsing="false" text="Open…" onAction="#onOpenFile"/>
                         <Menu mnemonicParsing="false" text="Export">
                             <items>
-                                <MenuItem id="export_all" onAction="#onMenuItemAction"
+                                <MenuItem onAction="#onExportAllProxies"
                                           mnemonicParsing="false" text="All Proxies"/>
                                 <SeparatorMenuItem mnemonicParsing="false"/>
                                 <Menu mnemonicParsing="false" text="Alive Proxies">
-                                    <MenuItem id="export_all_alive" onAction="#onMenuItemAction"
+                                    <MenuItem onAction="#onExportAllAlive"
                                               mnemonicParsing="false" text="All Alive Proxies"/>
                                     <SeparatorMenuItem mnemonicParsing="false"/>
-                                    <MenuItem id="export_alive_elite" onAction="#onMenuItemAction"
+                                    <MenuItem onAction="#onExportElite"
                                               mnemonicParsing="false" text="Elite Proxies"/>
-                                    <MenuItem id="export_alive_anonymous" onAction="#onMenuItemAction"
+                                    <MenuItem onAction="#onExportAnonymous"
                                               mnemonicParsing="false" text="Anonymous Proxies"/>
-                                    <MenuItem id="export_alive_transparent" onAction="#onMenuItemAction"
+                                    <MenuItem onAction="#onExportTransparent"
                                               mnemonicParsing="false" text="Transparent Proxies"/>
                                 </Menu>
-                                <MenuItem id="export_all_dead" onAction="#onMenuItemAction"
+                                <MenuItem onAction="#onExportAllDead"
                                           mnemonicParsing="false" text="Dead Proxies"/>
                                 <SeparatorMenuItem mnemonicParsing="false"/>
-                                <MenuItem id="export_table" onAction="#onMenuItemAction"
+                                <MenuItem onAction="#onExportTable"
                                           mnemonicParsing="false" text="Entire Table (.csv)"/>
                             </items>
                         </Menu>
                         <SeparatorMenuItem mnemonicParsing="false"/>
-                        <MenuItem fx:id="preferencesItem" id="preferences" onAction="#onMenuItemAction"
+                        <MenuItem fx:id="preferencesItem" onAction="#onPreferences"
                                   mnemonicParsing="false" text="Preferences…"/>
                         <SeparatorMenuItem mnemonicParsing="false"/>
-                        <MenuItem id="quit" onAction="#onMenuItemAction"
+                        <MenuItem onAction="#onQuit"
                                   mnemonicParsing="false" text="Quit"/>
                     </items>
                 </Menu>
                 <Menu mnemonicParsing="false" text="Help">
                     <items>
-                        <MenuItem id="about" onAction="#onMenuItemAction"
+                        <MenuItem onAction="#onAbout"
                                   mnemonicParsing="false" text="About Proxy Checker"/>
                     </items>
                 </Menu>
