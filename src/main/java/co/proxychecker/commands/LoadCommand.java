@@ -1,20 +1,15 @@
 package co.proxychecker.commands;
 
-import java.io.BufferedReader;
 import java.io.File;
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
-import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
 
 import javafx.scene.control.Alert;
 import javafx.scene.control.ListView;
 
 import co.proxychecker.components.entities.Proxy;
+import co.proxychecker.core.ProxyFileImporter;
 import co.proxychecker.core.ProxyListReader;
 import co.proxychecker.gui.AlertBox;
 
@@ -37,23 +32,19 @@ public final class LoadCommand {
         if (selected == null) {
             return;
         }
-        // a HashSet keeps de-duplication O(1) per line; checking the ListView items is O(n) per line,
-        // which made large lists (hundreds of thousands of lines) freeze the application
-        Set<String> known = new HashSet<>(view.getItems());
-        List<String> added = new ArrayList<>();
-        for (File file : selected) {
-            try (BufferedReader reader = Files.newBufferedReader(file.toPath(), StandardCharsets.UTF_8)) {
-                added.addAll(ProxyListReader.readNewProxies(reader, known));
-            } catch (NoSuchFileException e) {
-                AlertBox.show(Alert.AlertType.INFORMATION, "File Not Found",
-                        "The file you selected: " + file.getName() + ", doesn't seem to exist!");
-            } catch (IOException e) {
-                AlertBox.show(Alert.AlertType.ERROR, "File Exception",
-                        "Unable to read the file " + file.getName() + ". Error: " + e.getMessage());
-            }
-        }
+        List<String> added = ProxyFileImporter.importFiles(selected, view.getItems(), LoadCommand::showImportError);
         // a single bulk update instead of one change event (and UI refresh) per line
         view.getItems().addAll(added);
+    }
+
+    private static void showImportError(File file, IOException error) {
+        if (error instanceof NoSuchFileException) {
+            AlertBox.show(Alert.AlertType.INFORMATION, "File Not Found",
+                    "The file you selected: " + file.getName() + ", doesn't seem to exist!");
+        } else {
+            AlertBox.show(Alert.AlertType.ERROR, "File Exception",
+                    "Unable to read the file " + file.getName() + ". Error: " + error.getMessage());
+        }
     }
 
     /**
