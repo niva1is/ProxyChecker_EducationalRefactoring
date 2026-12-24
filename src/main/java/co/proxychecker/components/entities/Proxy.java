@@ -17,12 +17,7 @@ public class Proxy {
     private final String password;
 
     private ProxyType type;
-    private ProxyStatus status = ProxyStatus.DEAD; // assume the proxy is dead until checked
-    private ProxyAnonymity anonymity = ProxyAnonymity.TRANSPARENT;
-    private String country;
-    private String responseTime;
-    private long responseTimeMillis = -1;
-    private String failureReason;
+    private ProxyCheckResult checkResult;
 
     /**
      * Parsed parts of a proxy string.
@@ -145,40 +140,47 @@ public class Proxy {
         return username != null;
     }
 
+    // Reading an unchecked proxy must not create a result.
+    private ProxyCheckResult resultForUpdate() {
+        if (checkResult == null) {
+            checkResult = new ProxyCheckResult();
+        }
+        return checkResult;
+    }
+
     public String getCountry() {
-        return country;
+        return checkResult == null ? null : checkResult.getCountry();
     }
 
     public Proxy setCountry(String country) {
-        this.country = country;
+        resultForUpdate().setCountry(country);
         return this;
     }
 
     /**
-     * @return response time such as "120 (ms)", or null if the proxy is dead
+     * @return the last recorded response time such as "120 (ms)", or null if unavailable
      */
     public String getResponseTime() {
-        return responseTime;
+        return checkResult == null ? null : checkResult.getResponseTime();
     }
 
     public Proxy setResponseTime(String responseTime) {
-        this.responseTime = responseTime;
+        resultForUpdate().setResponseTime(responseTime);
         return this;
     }
 
     /**
-     * @return response time in milliseconds, or -1 if the proxy is dead
+     * @return the last recorded response time in milliseconds, or -1 before any measurement
      */
     public long getResponseTimeMillis() {
-        return responseTimeMillis;
+        return checkResult == null ? ProxyCheckResult.NO_RESPONSE_TIME : checkResult.getResponseTimeMillis();
     }
 
     /**
      * Sets the response time (also the display value returned by {@link #getResponseTime()}).
      */
     public Proxy setResponseTimeMillis(long millis) {
-        this.responseTimeMillis = millis;
-        this.responseTime = millis < 0 ? null : millis + " (ms)";
+        resultForUpdate().setResponseTimeMillis(millis);
         return this;
     }
 
@@ -186,11 +188,11 @@ public class Proxy {
      * @return why the proxy is dead (e.g. "timeout", "connection refused"), or null if it works
      */
     public String getFailureReason() {
-        return failureReason;
+        return checkResult == null ? null : checkResult.getFailureReason();
     }
 
     public Proxy setFailureReason(String failureReason) {
-        this.failureReason = failureReason;
+        resultForUpdate().setFailureReason(failureReason);
         return this;
     }
 
@@ -204,23 +206,23 @@ public class Proxy {
     }
 
     public ProxyStatus getProxyStatus() {
-        return status;
+        return checkResult == null ? ProxyCheckResult.DEFAULT_STATUS : checkResult.getStatus();
     }
 
     public Proxy setProxyStatus(ProxyStatus status) {
-        this.status = status;
+        resultForUpdate().setStatus(status);
         return this;
     }
 
     /**
-     * @return the anonymity level, or null if the proxy is dead
+     * @return TRANSPARENT before checking, the reported level on success, or null after failure
      */
     public ProxyAnonymity getProxyAnonymity() {
-        return anonymity;
+        return checkResult == null ? ProxyCheckResult.DEFAULT_ANONYMITY : checkResult.getAnonymity();
     }
 
     public Proxy setProxyAnonymity(ProxyAnonymity anonymity) {
-        this.anonymity = anonymity;
+        resultForUpdate().setAnonymity(anonymity);
         return this;
     }
 
