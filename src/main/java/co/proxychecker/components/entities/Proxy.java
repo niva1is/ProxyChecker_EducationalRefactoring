@@ -145,6 +145,19 @@ public class Proxy {
         return username != null;
     }
 
+    /** Includes the user name when present, but never the password. */
+    public String getDisplayAddress() {
+        return hasCredentials() ? getUsername() + "@" + hostAndPort() : hostAndPort();
+    }
+
+    private String hostAndPort() {
+        return ip + ":" + port;
+    }
+
+    public boolean hasCountry() {
+        return country != null && !country.isEmpty();
+    }
+
     public String getCountry() {
         return country;
     }
@@ -173,6 +186,10 @@ public class Proxy {
         return responseTimeMillis;
     }
 
+    public boolean hasResponseTime() {
+        return getResponseTimeMillis() >= 0;
+    }
+
     /**
      * Sets the response time (also the display value returned by {@link #getResponseTime()}).
      */
@@ -187,6 +204,10 @@ public class Proxy {
      */
     public String getFailureReason() {
         return failureReason;
+    }
+
+    public String getFailureReasonOrDefault(String fallback) {
+        return failureReason == null ? fallback : failureReason;
     }
 
     public Proxy setFailureReason(String failureReason) {
@@ -205,6 +226,10 @@ public class Proxy {
 
     public ProxyStatus getProxyStatus() {
         return status;
+    }
+
+    public boolean isAlive() {
+        return status == ProxyStatus.ALIVE;
     }
 
     public Proxy setProxyStatus(ProxyStatus status) {
@@ -233,6 +258,10 @@ public class Proxy {
         return anonymity;
     }
 
+    public boolean hasAnonymity() {
+        return anonymity != null;
+    }
+
     public Proxy setProxyAnonymity(ProxyAnonymity anonymity) {
         this.anonymity = anonymity;
         return this;
@@ -243,6 +272,6 @@ public class Proxy {
      */
     @Override
     public String toString() {
-        return ip + ":" + port;
+        return hostAndPort();
     }
 }

@@ -7,7 +7,6 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 
 import co.proxychecker.components.entities.Proxy;
-import co.proxychecker.components.entities.ProxyStatus;
 
 /**
  * Writes CLI progress to standard error. On a terminal a single progress line is redrawn in place;
@@ -46,7 +45,7 @@ final class ProgressReporter {
 
     synchronized void onChecked(Proxy proxy) {
         checked++;
-        if (proxy.getProxyStatus() == ProxyStatus.ALIVE) {
+        if (proxy.isAlive()) {
             working++;
         }
         if (verbose) {
@@ -117,26 +116,21 @@ final class ProgressReporter {
      * {@code [DEAD] 1.2.3.4:1080 socks5 connection refused}. Passwords are never printed.
      */
     static String describe(Proxy proxy) {
-        StringBuilder line = new StringBuilder();
-        boolean alive = proxy.getProxyStatus() == ProxyStatus.ALIVE;
-        line.append(alive ? "[WORKING] " : "[DEAD] ");
-        if (proxy.hasCredentials()) {
-            line.append(proxy.getUsername()).append('@');
-        }
-        line.append(proxy.getIp()).append(':').append(proxy.getPort());
+        boolean alive = proxy.isAlive();
+        StringBuilder line = new StringBuilder(alive ? "[WORKING] " : "[DEAD] ");
+        line.append(proxy.getDisplayAddress());
         line.append(' ').append(proxy.getProxyType().name().toLowerCase(Locale.ROOT));
-        if (alive) {
-            if (proxy.getProxyAnonymity() != null) {
-                line.append(' ').append(proxy.getProxyAnonymity().name().toLowerCase(Locale.ROOT));
-            }
-            if (proxy.getCountry() != null && !proxy.getCountry().isEmpty()) {
-                line.append(' ').append(proxy.getCountry());
-            }
-            if (proxy.getResponseTimeMillis() >= 0) {
-                line.append(' ').append(proxy.getResponseTimeMillis()).append("ms");
-            }
-        } else {
-            line.append(' ').append(proxy.getFailureReason() == null ? "failed" : proxy.getFailureReason());
+        if (!alive) {
+            return line.append(' ').append(proxy.getFailureReasonOrDefault("failed")).toString();
+        }
+        if (proxy.hasAnonymity()) {
+            line.append(' ').append(proxy.getProxyAnonymity().name().toLowerCase(Locale.ROOT));
+        }
+        if (proxy.hasCountry()) {
+            line.append(' ').append(proxy.getCountry());
+        }
+        if (proxy.hasResponseTime()) {
+            line.append(' ').append(proxy.getResponseTimeMillis()).append("ms");
         }
         return line.toString();
     }
