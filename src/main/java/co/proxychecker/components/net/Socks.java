@@ -45,9 +45,9 @@ final class Socks {
      *
      * @param userId the SOCKS4 user id (SOCKS4 has no passwords), may be null
      */
-    static void connect4(InputStream in, OutputStream out, String host, int port, String userId)
+    static void connect4(InputStream in, OutputStream out, DestinationAddress destination, String userId)
             throws IOException {
-        connect4(in, out, host, port, userId, Socks::resolveIPv4);
+        connect4(in, out, destination, userId, Socks::resolveIPv4);
     }
 
     /** Resolves a host name to an IPv4 address, or null if it can't be resolved. */
@@ -56,23 +56,23 @@ final class Socks {
         byte[] resolve(String host);
     }
 
-    static void connect4(InputStream in, OutputStream out, String host, int port, String userId,
+    static void connect4(InputStream in, OutputStream out, DestinationAddress destination, String userId,
                          Resolver resolver) throws IOException {
-        byte[] address = resolver.resolve(host);
+        byte[] address = resolver.resolve(destination.getHost());
         boolean socks4a = address == null;
         if (socks4a) {
             address = new byte[] {0, 0, 0, 1}; // SOCKS4a marker: 0.0.0.x with x != 0
         }
         out.write(SOCKS4_VERSION);
         out.write(SOCKS4_CONNECT);
-        writePort(out, port);
+        writePort(out, destination.getPort());
         out.write(address);
         if (userId != null) {
             out.write(userId.getBytes(StandardCharsets.UTF_8));
         }
         out.write(0);
         if (socks4a) {
-            out.write(host.getBytes(StandardCharsets.US_ASCII));
+            out.write(destination.getHost().getBytes(StandardCharsets.US_ASCII));
             out.write(0);
         }
         out.flush();
@@ -92,7 +92,7 @@ final class Socks {
      * Performs a SOCKS5 CONNECT using the domain name of the target (remote DNS resolution),
      * authenticating with username/password (RFC 1929) when credentials are given.
      */
-    static void connect5(InputStream in, OutputStream out, String host, int port,
+    static void connect5(InputStream in, OutputStream out, DestinationAddress destination,
                          ProxyCredentials credentials) throws IOException {
         boolean withCredentials = credentials.isPresent();
         if (withCredentials) {
@@ -122,6 +122,7 @@ final class Socks {
         out.write(SOCKS5_VERSION);
         out.write(SOCKS5_CONNECT);
         out.write(0x00);
+        String host = destination.getHost();
         if (IPV4.matcher(host).matches()) {
             out.write(SOCKS5_ATYP_IPV4);
             out.write(InetAddress.getByName(host).getAddress());
@@ -134,7 +135,7 @@ final class Socks {
             out.write(name.length);
             out.write(name);
         }
-        writePort(out, port);
+        writePort(out, destination.getPort());
         out.flush();
 
         byte[] reply = readFully(in, 4);

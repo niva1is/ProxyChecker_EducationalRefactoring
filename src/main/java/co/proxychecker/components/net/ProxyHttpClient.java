@@ -69,11 +69,7 @@ public final class ProxyHttpClient {
      * @param headers additional request headers
      */
     public Response get(URI uri, Proxy proxy, Map<String, String> headers) throws IOException {
-        if (!"http".equalsIgnoreCase(uri.getScheme()) || uri.getHost() == null) {
-            throw new IllegalArgumentException("Only http:// URIs are supported: " + uri);
-        }
-        String host = uri.getHost();
-        int port = uri.getPort() == -1 ? 80 : uri.getPort();
+        DestinationAddress destination = DestinationAddress.fromHttpUri(uri);
         long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(2L * timeoutMillis);
 
         Cancellation cancellation = Cancellation.current();
@@ -82,7 +78,7 @@ public final class ProxyHttpClient {
                 cancellation.register(socket);
             }
             try {
-                return exchange(socket, uri, host, port, proxy, headers, deadline);
+                return exchange(socket, uri, destination, proxy, headers, deadline);
             } catch (IOException e) {
                 if (cancellation != null && cancellation.isCancelled()) {
                     throw new Cancellation.CancelledException();
@@ -96,11 +92,11 @@ public final class ProxyHttpClient {
         }
     }
 
-    private Response exchange(Socket socket, URI uri, String host, int port, Proxy proxy,
+    private Response exchange(Socket socket, URI uri, DestinationAddress destination, Proxy proxy,
                               Map<String, String> headers, long deadline) throws IOException {
         socket.setSoTimeout(timeoutMillis);
         InetSocketAddress endpoint = proxy == null
-                ? new InetSocketAddress(host, port)
+                ? destination.toSocketAddress()
                 : new InetSocketAddress(proxy.getIp(), proxy.getPort());
         if (endpoint.isUnresolved()) {
             throw new UnknownHostException(endpoint.getHostString());
@@ -115,17 +111,17 @@ public final class ProxyHttpClient {
         if (proxy != null) {
             switch (proxy.getProxyType()) {
                 case HTTP:
-                    requestTarget = "http://" + hostHeader(host, port) + requestTarget;
+                    requestTarget = "http://" + destination.hostHeader() + requestTarget;
                     if (proxy.hasCredentials()) {
                         extraHeaders.append("Proxy-Authorization: ")
                                 .append(basicAuth(proxy.getCredentials())).append("\r\n");
                     }
                     break;
                 case SOCKS4:
-                    Socks.connect4(in, out, host, port, proxy.getUsername());
+                    Socks.connect4(in, out, destination, proxy.getUsername());
                     break;
                 case SOCKS5:
-                    Socks.connect5(in, out, host, port, proxy.getCredentials());
+                    Socks.connect5(in, out, destination, proxy.getCredentials());
                     break;
                 default:
                     throw new IllegalArgumentException("Unsupported proxy type " + proxy.getProxyType());
@@ -134,7 +130,7 @@ public final class ProxyHttpClient {
 
         StringBuilder request = new StringBuilder();
         request.append("GET ").append(requestTarget).append(" HTTP/1.1\r\n");
-        request.append("Host: ").append(hostHeader(host, port)).append("\r\n");
+        request.append("Host: ").append(destination.hostHeader()).append("\r\n");
         for (Map.Entry<String, String> header : headers.entrySet()) {
             request.append(header.getKey()).append(": ").append(header.getValue()).append("\r\n");
         }
@@ -162,10 +158,6 @@ public final class ProxyHttpClient {
     private static String originForm(URI uri) {
         String path = uri.getRawPath() == null || uri.getRawPath().isEmpty() ? "/" : uri.getRawPath();
         return uri.getRawQuery() == null ? path : path + "?" + uri.getRawQuery();
-    }
-
-    private static String hostHeader(String host, int port) {
-        return port == 80 ? host : host + ":" + port;
     }
 
     static Response readResponse(InputStream in) throws IOException {
