@@ -28,7 +28,7 @@ class ProxyExporterTest {
     void writesCsvWithHeader() throws IOException {
         Proxy alive = new Proxy("1.2.3.4:80", ProxyType.HTTP);
         alive.setProxyStatus(ProxyStatus.ALIVE).setProxyAnonymity(ProxyAnonymity.ELITE)
-                .setCountry("Korea, Republic of").setResponseTime("12 (ms)");
+                .setCountry("Korea, Republic of").setResponseTimeMillis(12);
         Proxy dead = new Proxy("bob:p,w@5.6.7.8:8080", ProxyType.SOCKS5);
         dead.setProxyAnonymity(null);
 

@@ -132,8 +132,9 @@ final class ProgressReporter {
             if (proxy.getCountry() != null && !proxy.getCountry().isEmpty()) {
                 line.append(' ').append(proxy.getCountry());
             }
-            if (proxy.getResponseTimeMillis() >= 0) {
-                line.append(' ').append(proxy.getResponseTimeMillis()).append("ms");
+            String responseTime = proxy.getCompactResponseTime();
+            if (responseTime != null) {
+                line.append(' ').append(responseTime);
             }
         } else {
             line.append(' ').append(proxy.getFailureReason() == null ? "failed" : proxy.getFailureReason());

@@ -20,8 +20,7 @@ public class Proxy {
     private ProxyStatus status = ProxyStatus.DEAD; // assume the proxy is dead until checked
     private ProxyAnonymity anonymity = ProxyAnonymity.TRANSPARENT;
     private String country;
-    private String responseTime;
-    private long responseTimeMillis = -1;
+    private ResponseTime responseTime = ResponseTime.UNAVAILABLE;
     private String failureReason;
 
     /**
@@ -155,30 +154,28 @@ public class Proxy {
     }
 
     /**
-     * @return response time such as "120 (ms)", or null if the proxy is dead
+     * @return response time such as "120 (ms)", or null if unavailable
      */
     public String getResponseTime() {
-        return responseTime;
-    }
-
-    public Proxy setResponseTime(String responseTime) {
-        this.responseTime = responseTime;
-        return this;
+        return responseTime.displayText();
     }
 
     /**
-     * @return response time in milliseconds, or -1 if the proxy is dead
+     * @return response time such as "120ms", or null if unavailable
+     */
+    public String getCompactResponseTime() {
+        return responseTime.compactText();
+    }
+
+    /**
+     * @return response time in milliseconds, or a negative value if unavailable
      */
     public long getResponseTimeMillis() {
-        return responseTimeMillis;
+        return responseTime.toMillis();
     }
 
-    /**
-     * Sets the response time (also the display value returned by {@link #getResponseTime()}).
-     */
     public Proxy setResponseTimeMillis(long millis) {
-        this.responseTimeMillis = millis;
-        this.responseTime = millis < 0 ? null : millis + " (ms)";
+        this.responseTime = new ResponseTime(millis);
         return this;
     }
 
