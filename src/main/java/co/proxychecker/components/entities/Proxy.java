@@ -13,8 +13,7 @@ public class Proxy {
     private final String spec;
     private final String ip;
     private final int port;
-    private final String username;
-    private final String password;
+    private final ProxyCredentials credentials;
 
     private ProxyType type;
     private ProxyStatus status = ProxyStatus.DEAD; // assume the proxy is dead until checked
@@ -30,14 +29,12 @@ public class Proxy {
     private static final class Parts {
         final String host;
         final int port;
-        final String username;
-        final String password;
+        final ProxyCredentials credentials;
 
-        Parts(String host, int port, String username, String password) {
+        Parts(String host, int port, ProxyCredentials credentials) {
             this.host = host;
             this.port = port;
-            this.username = username;
-            this.password = password;
+            this.credentials = credentials;
         }
     }
 
@@ -57,8 +54,7 @@ public class Proxy {
         this.spec = spec.trim();
         this.ip = parts.host;
         this.port = parts.port;
-        this.username = parts.username;
-        this.password = parts.password;
+        this.credentials = parts.credentials;
         this.type = type;
     }
 
@@ -78,8 +74,8 @@ public class Proxy {
         String value = spec.trim();
         int at = value.lastIndexOf('@');
         if (at >= 0) { // user:pass@host:port
-            String credentials = value.substring(0, at);
-            int colon = credentials.indexOf(':');
+            String userInfo = value.substring(0, at);
+            int colon = userInfo.indexOf(':');
             if (colon <= 0) {
                 return null;
             }
@@ -87,26 +83,27 @@ public class Proxy {
             if (hostPort.length != 2) {
                 return null;
             }
-            return parts(hostPort[0], hostPort[1], credentials.substring(0, colon), credentials.substring(colon + 1));
+            return parts(hostPort[0], hostPort[1],
+                    new ProxyCredentials(userInfo.substring(0, colon), userInfo.substring(colon + 1)));
         }
         String[] fields = value.split(":", 4);
         if (fields.length == 2) { // host:port
-            return parts(fields[0], fields[1], null, null);
+            return parts(fields[0], fields[1], ProxyCredentials.NONE);
         }
         if (fields.length == 4 && !fields[2].isEmpty()) { // host:port:user:pass
-            return parts(fields[0], fields[1], fields[2], fields[3]);
+            return parts(fields[0], fields[1], new ProxyCredentials(fields[2], fields[3]));
         }
         return null;
     }
 
-    private static Parts parts(String host, String portText, String username, String password) {
+    private static Parts parts(String host, String portText, ProxyCredentials credentials) {
         String trimmedHost = host.trim();
         try {
             int port = Integer.parseInt(portText.trim());
             if (trimmedHost.isEmpty() || trimmedHost.contains(" ") || port < MIN_PORT || port > MAX_PORT) {
                 return null;
             }
-            return new Parts(trimmedHost, port, username, password);
+            return new Parts(trimmedHost, port, credentials);
         } catch (NumberFormatException e) {
             return null;
         }
@@ -127,22 +124,26 @@ public class Proxy {
         return port;
     }
 
+    public ProxyCredentials getCredentials() {
+        return credentials;
+    }
+
     /**
      * @return the user name, or null if the proxy has no credentials
      */
     public String getUsername() {
-        return username;
+        return credentials.getUsername();
     }
 
     /**
      * @return the password, or null if the proxy has no credentials
      */
     public String getPassword() {
-        return password;
+        return credentials.getPassword();
     }
 
     public boolean hasCredentials() {
-        return username != null;
+        return credentials.isPresent();
     }
 
     public String getCountry() {

@@ -10,6 +10,8 @@ import java.net.UnknownHostException;
 import java.nio.charset.StandardCharsets;
 import java.util.regex.Pattern;
 
+import co.proxychecker.components.entities.ProxyCredentials;
+
 /**
  * Client side SOCKS4/4a (http://www.openssh.com/txt/socks4.protocol) and SOCKS5 (RFC 1928, RFC 1929)
  * handshakes. Implemented by hand because the JDK has no SOCKS4 client, and so every connection carries
@@ -91,8 +93,8 @@ final class Socks {
      * authenticating with username/password (RFC 1929) when credentials are given.
      */
     static void connect5(InputStream in, OutputStream out, String host, int port,
-                         String username, String password) throws IOException {
-        boolean withCredentials = username != null;
+                         ProxyCredentials credentials) throws IOException {
+        boolean withCredentials = credentials.isPresent();
         if (withCredentials) {
             out.write(new byte[] {SOCKS5_VERSION, 2, SOCKS5_NO_AUTH, SOCKS5_USER_PASS});
         } else {
@@ -109,7 +111,7 @@ final class Socks {
             if (!withCredentials) {
                 throw new ProxyFailure(ProxyFailure.AUTH_REQUIRED, "SOCKS5 proxy requires authentication");
             }
-            authenticate5(in, out, username, password == null ? "" : password);
+            authenticate5(in, out, credentials);
         } else if (method == SOCKS5_NO_ACCEPTABLE) {
             throw new ProxyFailure(ProxyFailure.AUTH_REQUIRED,
                     "SOCKS5 proxy accepted none of the offered authentication methods");
@@ -159,10 +161,10 @@ final class Socks {
         readFully(in, addressLength + 2); // bound address and port, unused
     }
 
-    private static void authenticate5(InputStream in, OutputStream out, String username, String password)
+    private static void authenticate5(InputStream in, OutputStream out, ProxyCredentials credentials)
             throws IOException {
-        byte[] user = username.getBytes(StandardCharsets.UTF_8);
-        byte[] pass = password.getBytes(StandardCharsets.UTF_8);
+        byte[] user = credentials.getUsername().getBytes(StandardCharsets.UTF_8);
+        byte[] pass = credentials.passwordOrEmpty().getBytes(StandardCharsets.UTF_8);
         if (user.length == 0 || user.length > 255 || pass.length > 255) {
             throw new ProxyFailure(ProxyFailure.AUTH_FAILED, "SOCKS5 username and password must be 1-255 bytes");
         }

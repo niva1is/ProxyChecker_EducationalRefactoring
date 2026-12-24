@@ -19,6 +19,7 @@ import java.util.Map;
 import java.util.concurrent.TimeUnit;
 
 import co.proxychecker.components.entities.Proxy;
+import co.proxychecker.components.entities.ProxyCredentials;
 
 /**
  * Minimal HTTP/1.1 GET client that can tunnel through HTTP, SOCKS4/4a and SOCKS5 proxies.
@@ -117,14 +118,14 @@ public final class ProxyHttpClient {
                     requestTarget = "http://" + hostHeader(host, port) + requestTarget;
                     if (proxy.hasCredentials()) {
                         extraHeaders.append("Proxy-Authorization: ")
-                                .append(basicAuth(proxy.getUsername(), proxy.getPassword())).append("\r\n");
+                                .append(basicAuth(proxy.getCredentials())).append("\r\n");
                     }
                     break;
                 case SOCKS4:
                     Socks.connect4(in, out, host, port, proxy.getUsername());
                     break;
                 case SOCKS5:
-                    Socks.connect5(in, out, host, port, proxy.getUsername(), proxy.getPassword());
+                    Socks.connect5(in, out, host, port, proxy.getCredentials());
                     break;
                 default:
                     throw new IllegalArgumentException("Unsupported proxy type " + proxy.getProxyType());
@@ -150,8 +151,12 @@ public final class ProxyHttpClient {
      * @return the value of a Basic {@code Proxy-Authorization} header
      */
     public static String basicAuth(String username, String password) {
-        String credentials = username + ":" + (password == null ? "" : password);
-        return "Basic " + Base64.getEncoder().encodeToString(credentials.getBytes(StandardCharsets.UTF_8));
+        return basicAuth(new ProxyCredentials(username, password));
+    }
+
+    private static String basicAuth(ProxyCredentials credentials) {
+        String value = credentials.getUsername() + ":" + credentials.passwordOrEmpty();
+        return "Basic " + Base64.getEncoder().encodeToString(value.getBytes(StandardCharsets.UTF_8));
     }
 
     private static String originForm(URI uri) {
