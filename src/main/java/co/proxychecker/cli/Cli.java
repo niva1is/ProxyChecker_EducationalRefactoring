@@ -145,24 +145,14 @@ public final class Cli {
             return EXIT_OK;
         }
 
-        List<String> specs = new ArrayList<>();
-        Set<String> known = new HashSet<>();
-        List<String> inputSummaries = new ArrayList<>();
-        for (String input : options.getInputs()) {
-            try {
-                InputStats stats = read(input, known, specs);
-                inputSummaries.add((input.equals("-") ? "standard input" : input) + ": " + stats);
-            } catch (NoSuchFileException e) {
-                stderr.println("error: input file not found: " + input);
-                return EXIT_IO;
-            } catch (IOException e) {
-                stderr.println("error: unable to read " + input + ": " + e.getMessage());
-                return EXIT_IO;
-            }
-        }
-        if (specs.isEmpty()) {
-            stderr.println("error: no valid proxies found in the input "
-                    + "(expected host:port, user:pass@host:port or host:port:user:pass per line)");
+        LoadedInputs loaded;
+        try {
+            loaded = loadInputs(options.getInputs());
+        } catch (IOException e) {
+            stderr.println("error: " + e.getMessage());
+            return EXIT_IO;
+        } catch (CliOptions.UsageException e) {
+            stderr.println("error: " + e.getMessage());
             return EXIT_USAGE;
         }
 
@@ -198,7 +188,7 @@ public final class Cli {
                 + (options.isOnlyWorking() ? ", working proxies only" : "") + ")";
         if (options.isVerbose()) {
             stderr.println(Settings.getApplicationName() + " " + Settings.getApplicationVersion());
-            for (String summary : inputSummaries) {
+            for (String summary : loaded.summaries) {
                 stderr.println("Input:      " + summary);
             }
             stderr.println("Public IP:  " + settings.getIp() + " (" + ipSource + ")");
@@ -209,12 +199,13 @@ public final class Cli {
             stderr.println("Output:     " + destination);
         }
         if (!options.isQuiet()) {
+            int proxyCount = loaded.specs.size();
             stderr.printf(Locale.ROOT, "Checking %d %s proxies with %d threads (timeout %d ms, public IP %s)%n",
-                    specs.size(), type, Math.min(options.getThreads(), specs.size()), options.getTimeout(),
+                    proxyCount, type, Math.min(options.getThreads(), proxyCount), options.getTimeout(),
                     settings.getIp());
         }
 
-        List<Proxy> proxies = ProxyCheckService.parse(specs, options.getType());
+        List<Proxy> proxies = ProxyCheckService.parse(loaded.specs, options.getType());
         ProgressReporter progress = options.isQuiet() ? null
                 : new ProgressReporter(stderr, interactive, options.isVerbose(), proxies.size(), progressIntervalMillis);
         List<Proxy> results = runCheck(proxies, settings, api, progress);
@@ -286,6 +277,31 @@ public final class Cli {
             return EXIT_INTERRUPTED;
         }
         return working > 0 ? EXIT_OK : EXIT_NONE_WORKING;
+    }
+
+    private static final class LoadedInputs {
+        final List<String> specs = new ArrayList<>();
+        final List<String> summaries = new ArrayList<>();
+    }
+
+    private LoadedInputs loadInputs(List<String> inputs) throws IOException, CliOptions.UsageException {
+        LoadedInputs loaded = new LoadedInputs();
+        Set<String> known = new HashSet<>();
+        for (String input : inputs) {
+            try {
+                InputStats stats = read(input, known, loaded.specs);
+                loaded.summaries.add((input.equals("-") ? "standard input" : input) + ": " + stats);
+            } catch (NoSuchFileException e) {
+                throw new IOException("input file not found: " + input, e);
+            } catch (IOException e) {
+                throw new IOException("unable to read " + input + ": " + e.getMessage(), e);
+            }
+        }
+        if (loaded.specs.isEmpty()) {
+            throw new CliOptions.UsageException("no valid proxies found in the input "
+                    + "(expected host:port, user:pass@host:port or host:port:user:pass per line)");
+        }
+        return loaded;
     }
 
     /** Counts of what was read from one input. */
