@@ -5,6 +5,7 @@ import java.util.Collections;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.stream.Collectors;
 
 import co.proxychecker.components.RequestAPI;
 import co.proxychecker.components.UserSettings;
@@ -74,7 +75,7 @@ public final class CliOptions {
             "       -o results.csv --only-working",
             "");
 
-    private final List<String> inputs = new ArrayList<>();
+    private final List<InputSource> inputs = new ArrayList<>();
     private String output;
     private Format format;
     private ProxyType type = ProxyType.HTTP;
@@ -138,7 +139,7 @@ public final class CliOptions {
                     break;
                 case "-i":
                 case "--input":
-                    options.inputs.add(value != null ? value : next(args, ++i, arg));
+                    options.inputs.add(new InputSource(value != null ? value : next(args, ++i, arg)));
                     break;
                 case "-o":
                 case "--output":
@@ -175,10 +176,11 @@ public final class CliOptions {
                     }
                     break;
                 default:
-                    if (arg.startsWith("-") && !arg.equals("-")) {
+                    InputSource input = new InputSource(arg);
+                    if (arg.startsWith("-") && !input.isStandardInput()) {
                         throw new UsageException("unknown option '" + arg + "'");
                     }
-                    options.inputs.add(arg);
+                    options.inputs.add(input);
             }
         }
         if (options.version && countNonCliArgs(args) > 1) {
@@ -239,7 +241,12 @@ public final class CliOptions {
         }
     }
 
+    /** @return the original input arguments in command line order */
     public List<String> getInputs() {
+        return inputs.stream().map(InputSource::getArgument).collect(Collectors.toUnmodifiableList());
+    }
+
+    List<InputSource> getInputSources() {
         return Collections.unmodifiableList(inputs);
     }
 

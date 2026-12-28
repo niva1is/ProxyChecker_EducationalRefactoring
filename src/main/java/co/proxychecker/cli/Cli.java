@@ -148,15 +148,15 @@ public final class Cli {
         List<String> specs = new ArrayList<>();
         Set<String> known = new HashSet<>();
         List<String> inputSummaries = new ArrayList<>();
-        for (String input : options.getInputs()) {
+        for (InputSource input : options.getInputSources()) {
             try {
                 InputStats stats = read(input, known, specs);
-                inputSummaries.add((input.equals("-") ? "standard input" : input) + ": " + stats);
+                inputSummaries.add(input.getDisplayName() + ": " + stats);
             } catch (NoSuchFileException e) {
-                stderr.println("error: input file not found: " + input);
+                stderr.println("error: input file not found: " + input.getArgument());
                 return EXIT_IO;
             } catch (IOException e) {
-                stderr.println("error: unable to read " + input + ": " + e.getMessage());
+                stderr.println("error: unable to read " + input.getArgument() + ": " + e.getMessage());
                 return EXIT_IO;
             }
         }
@@ -300,11 +300,11 @@ public final class Cli {
         }
     }
 
-    private InputStats read(String input, Set<String> known, List<String> specs) throws IOException {
-        if (input.equals("-")) {
+    private InputStats read(InputSource input, Set<String> known, List<String> specs) throws IOException {
+        if (input.isStandardInput()) {
             return read(new BufferedReader(new InputStreamReader(stdin, StandardCharsets.UTF_8)), known, specs);
         }
-        try (BufferedReader reader = Files.newBufferedReader(Paths.get(input), StandardCharsets.UTF_8)) {
+        try (BufferedReader reader = Files.newBufferedReader(Paths.get(input.getArgument()), StandardCharsets.UTF_8)) {
             return read(reader, known, specs);
         }
     }
