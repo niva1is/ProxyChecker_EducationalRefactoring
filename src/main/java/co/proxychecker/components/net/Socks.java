@@ -92,6 +92,13 @@ final class Socks {
      */
     static void connect5(InputStream in, OutputStream out, String host, int port,
                          String username, String password) throws IOException {
+        negotiateAuthentication(in, out, username, password);
+        sendConnectRequest(out, host, port);
+        readConnectReply(in);
+    }
+
+    private static void negotiateAuthentication(InputStream in, OutputStream out, String username, String password)
+            throws IOException {
         boolean withCredentials = username != null;
         if (withCredentials) {
             out.write(new byte[] {SOCKS5_VERSION, 2, SOCKS5_NO_AUTH, SOCKS5_USER_PASS});
@@ -116,7 +123,9 @@ final class Socks {
         } else if (method != SOCKS5_NO_AUTH) {
             throw new ProxyFailure(ProxyFailure.BAD_HANDSHAKE, "Unsupported SOCKS5 authentication method " + method);
         }
+    }
 
+    private static void sendConnectRequest(OutputStream out, String host, int port) throws IOException {
         out.write(SOCKS5_VERSION);
         out.write(SOCKS5_CONNECT);
         out.write(0x00);
@@ -134,7 +143,9 @@ final class Socks {
         }
         writePort(out, port);
         out.flush();
+    }
 
+    private static void readConnectReply(InputStream in) throws IOException {
         byte[] reply = readFully(in, 4);
         if (reply[0] != SOCKS5_VERSION) {
             throw new ProxyFailure(ProxyFailure.BAD_HANDSHAKE, "Invalid SOCKS5 reply");
