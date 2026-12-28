@@ -2,6 +2,7 @@ package co.proxychecker.cli;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Locale;
 
@@ -17,6 +18,10 @@ public final class CliOptions {
     /** Output format of the results. */
     public enum Format {
         TXT, CSV
+    }
+
+    private enum OutputMode {
+        NORMAL, QUIET, VERBOSE
     }
 
     /** Thrown for invalid command lines. */
@@ -76,8 +81,7 @@ public final class CliOptions {
     private int threads = UserSettings.DEFAULT_THREADS;
     private int timeout = UserSettings.DEFAULT_TIMEOUT;
     private boolean onlyWorking;
-    private boolean quiet;
-    private boolean verbose;
+    private OutputMode outputMode = OutputMode.NORMAL;
     private String myIp;
     private String apiUrl = RequestAPI.DEFAULT_API_URL;
     private boolean help;
@@ -101,6 +105,7 @@ public final class CliOptions {
 
     public static CliOptions parse(String[] args) throws UsageException {
         CliOptions options = new CliOptions();
+        EnumSet<OutputMode> requestedModes = EnumSet.noneOf(OutputMode.class);
         for (int i = 0; i < args.length; i++) {
             String arg = args[i];
             String value = null;
@@ -125,11 +130,11 @@ public final class CliOptions {
                     break;
                 case "-q":
                 case "--quiet":
-                    options.quiet = true;
+                    requestedModes.add(OutputMode.QUIET);
                     break;
                 case "-v":
                 case "--verbose":
-                    options.verbose = true;
+                    requestedModes.add(OutputMode.VERBOSE);
                     break;
                 case "-i":
                 case "--input":
@@ -180,8 +185,11 @@ public final class CliOptions {
             throw new UsageException("-V/--version shows the version and can't be combined with other options"
                     + " (did you mean -v/--verbose?)");
         }
-        if (options.verbose && options.quiet) {
+        if (requestedModes.size() > 1) {
             throw new UsageException("-v/--verbose and -q/--quiet can't be used together");
+        }
+        if (!requestedModes.isEmpty()) {
+            options.outputMode = requestedModes.iterator().next();
         }
         if (!options.help && !options.version && options.inputs.isEmpty()) {
             throw new UsageException("no input given (use -i <file>, or -i - for standard input)");
@@ -265,11 +273,11 @@ public final class CliOptions {
     }
 
     public boolean isQuiet() {
-        return quiet;
+        return outputMode == OutputMode.QUIET;
     }
 
     public boolean isVerbose() {
-        return verbose;
+        return outputMode == OutputMode.VERBOSE;
     }
 
     /** @return the public IP given on the command line, or null to look it up */
